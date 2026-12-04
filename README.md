@@ -4,6 +4,18 @@
 
 Сайт: https://java.kogostore.ru
 
+## Продакшен
+
+- приложение, Caddy и PostgreSQL 16 работают в Docker на отдельной ВМ Yandex Cloud;
+- аватары и баннеры хранятся в Yandex Object Storage;
+- AI-ментор использует YandexGPT;
+- Timeweb используется только для домена, DNS и почты `noreply@kogostore.ru`;
+- Render, Supabase и Gemini проекту больше не нужны.
+
+Полная инструкция по развёртыванию и обновлению — в
+[docs/deploy-yandex-cloud.md](docs/deploy-yandex-cloud.md), краткая памятка — в
+[docs/deploy.md](docs/deploy.md). Реальные секреты хранятся только в `.env` на сервере и в Git не добавляются.
+
 ## Курс
 
 - **«Java с нуля»** (`/course`) — 16 квестов и 117 этапов. Квесты открываются по порядку:
@@ -61,7 +73,7 @@ lib/                  контент, прогресс, игра, Java-движ�
 content/quests/       курс: квест — папка, этап — папка с теорией, кодом и тестами
 java/, public/java/   драйвер компилятора и файлы движка для браузера
 db/schema.sql         схема пустой PostgreSQL 16
-docs/                 план курса, авторизация и деплой в Yandex Cloud
+docs/                 план курса, авторизация и инструкции по Yandex Cloud
 ```
 
 Как добавить квест или этап — в [content/README.md](content/README.md). Маршрут AI-ментора описан в [api.md](api.md).

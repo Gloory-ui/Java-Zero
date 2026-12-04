@@ -3,7 +3,7 @@
 //   java17-api.jar  — сигнатуры java.base для Java 17 из ct.sym установленного JDK
 //   driver.jar      — java/JavaZeroRunner.java
 // Нужен JDK 17+ (javac, jar, java в PATH или JAVA_HOME). Готовые jar-файлы лежат в репозитории:
-// на Render при сборке JDK нет, запускать скрипт нужно только после правок в java/.
+// В production-образ не устанавливается JDK: запускать скрипт нужно только после правок в java/.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
