@@ -1,43 +1,37 @@
 "use client";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { loadSupabase } from "@/lib/account/session";
 import { useAccount } from "@/lib/account/store";
+import { authFetch, authHeaders } from "@/lib/auth/client";
 
 /** Ошибка админского запроса с текстом для человека */
 export class AdminError extends Error {}
 
-/**
- * Клиент Supabase без типов схемы: функции и таблицы админки не входят в lib/supabase/database.ts,
- * чтобы части админки не правили один общий файл. Тип результата задаёт вызывающий
- */
-async function untyped(): Promise<SupabaseClient> {
-  return (await loadSupabase()) as unknown as SupabaseClient;
-}
-
-function humanize(error: { code?: string; message: string }): AdminError {
-  if (error.code === "42501") return new AdminError("Нет прав администратора.");
-  return new AdminError(error.message || "Запрос не выполнен.");
-}
-
-/** Вызов функции базы от имени вошедшего админа. Права проверяет сама функция (public.is_admin()) */
+/** Вызов функции базы от имени вошедшего админа. Права проверяет сервер и сама функция (public.is_admin()) */
 export async function adminRpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await (await untyped()).rpc(fn, args);
-  if (error) throw humanize(error);
-  return data as T;
-}
-
-/** Таблица базы для админки (например, content_overrides); доступ ограничивают политики RLS */
-export async function adminTable(name: string) {
-  return (await untyped()).from(name);
+  let res: Response;
+  try {
+    res = await authFetch("/api/admin/rpc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fn, args }),
+    });
+  } catch {
+    throw new AdminError("Нет связи с сервером.");
+  }
+  const body = (await res.json().catch(() => null)) as { data?: T; error?: string; code?: string } | null;
+  if (!res.ok) {
+    if (res.status === 403 || body?.code === "42501") throw new AdminError("Нет прав администратора.");
+    const message = body?.error || `Запрос не выполнен (код ${res.status}).`;
+    throw new AdminError(body?.code ? `${message} (${body.code})` : message);
+  }
+  return (body?.data ?? null) as T;
 }
 
 /** Заголовок Authorization для админских API-маршрутов (их проверяет requireAdmin) */
-export async function adminAuthHeader(): Promise<Record<string, string>> {
-  const { data } = await (await loadSupabase()).auth.getSession();
-  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+export function adminAuthHeader(): Promise<Record<string, string>> {
+  return authHeaders();
 }
 
 type AdminState = {
@@ -58,6 +52,10 @@ export function useAdminStatus(): AdminState["status"] | "signed-out" | "loading
   const { userId: checkedFor, status } = useAdminStore();
 
   useEffect(() => {
+    if (account === "signed-out") {
+      if (useAdminStore.getState().userId !== null) useAdminStore.setState({ userId: null, status: "unknown" });
+      return;
+    }
     if (account !== "signed-in" || !userId || useAdminStore.getState().userId === userId) return;
     useAdminStore.setState({ userId, status: "checking" });
     adminRpc<boolean>("is_admin")

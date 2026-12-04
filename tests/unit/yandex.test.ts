@@ -3,13 +3,11 @@ import { publicOrigin, yandexAuthorizeUrl, yandexProfile } from "@/lib/account/y
 
 describe("вход через Яндекс", () => {
   it("ссылка авторизации: код, наш адрес возврата, state и нужные доступы", () => {
-    const url = new URL(
-      yandexAuthorizeUrl("client-1", "https://java-zero.onrender.com/api/auth/yandex/callback", "s1"),
-    );
+    const url = new URL(yandexAuthorizeUrl("client-1", "https://java.kogostore.ru/api/auth/yandex/callback", "s1"));
     expect(url.origin + url.pathname).toBe("https://oauth.yandex.ru/authorize");
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("client_id")).toBe("client-1");
-    expect(url.searchParams.get("redirect_uri")).toBe("https://java-zero.onrender.com/api/auth/yandex/callback");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://java.kogostore.ru/api/auth/yandex/callback");
     expect(url.searchParams.get("state")).toBe("s1");
     expect(url.searchParams.get("scope")).toBe("login:email login:info login:avatar");
   });
@@ -38,9 +36,9 @@ describe("вход через Яндекс", () => {
 
   it("адрес сайта за прокси берётся из X-Forwarded-*", () => {
     const request = new Request("http://localhost:10000/api/auth/yandex", {
-      headers: { "x-forwarded-proto": "https", "x-forwarded-host": "java-zero.onrender.com" },
+      headers: { "x-forwarded-proto": "https", "x-forwarded-host": "java.kogostore.ru" },
     });
-    expect(publicOrigin(request)).toBe("https://java-zero.onrender.com");
+    expect(publicOrigin(request)).toBe("https://java.kogostore.ru");
     expect(publicOrigin(new Request("http://localhost:3000/api/auth/yandex"))).toBe("http://localhost:3000");
   });
 });

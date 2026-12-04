@@ -1,4 +1,4 @@
-// Данные вкладки «Обзор»: строки функций базы (supabase/migrations/20261001140000_admin_stats.sql)
+// Данные вкладки «Обзор»: строки функций базы (db/schema.sql)
 // и их сведение с порядком курса. Чистые функции без React — их проверяют unit-тесты
 
 export type Period = 7 | 30 | 90;
@@ -46,7 +46,7 @@ export type HardStageRow = {
 /** Оглавление общего курса для админки: только номера, названия и порядок этапов */
 export type CourseIndex = { id: string; num: string; title: string; stages: { id: string; title: string }[] }[];
 
-/** bigint и numeric приходят из PostgREST числами, но на всякий случай и строками */
+/** bigint и numeric приходят из базы числами, но на всякий случай и строками */
 const num = (value: unknown): number => {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
@@ -131,8 +131,8 @@ export function topStops(funnel: FunnelQuest[], limit = 3): StopPoint[] {
 }
 
 /**
- * Подпись этапа для таблиц. Этапы общего курса — по названию; этапы группы закрыты, их названий нет
- * в коде страницы, поэтому «КТ 1 · id этапа»
+ * Подпись этапа для таблиц. Если этап или квест убрали из курса, а строки прогресса в базе остались,
+ * возвращаем понятную подпись: для прежних КТ — «КТ N · id этапа», иначе — id квеста и этапа.
  */
 export function stageLabel(course: CourseIndex, questId: string, stageId: string): { quest: string; stage: string } {
   const quest = course.find((q) => q.id === questId);

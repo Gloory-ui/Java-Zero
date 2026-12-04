@@ -31,7 +31,7 @@ export function Avatar({ name, src, size = "sm" }: { name: string | null; src: s
   );
 }
 
-/** Кнопка аккаунта в шапке: «Войти» или аватар со ссылкой на профиль. Без Supabase — только ссылка на профиль. */
+/** Кнопка аккаунта в шапке: «Войти» или аватар со ссылкой на профиль. Без базы данных — только ссылка на профиль. */
 export function AccountMenu() {
   const status = useAccount((s) => s.status);
   const user = useAccount((s) => s.user);

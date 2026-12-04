@@ -54,7 +54,6 @@ export const SHAPE: Record<AchievementGroup, string> = {
   streak: "M28 7h44a21 21 0 0 1 21 21v44a21 21 0 0 1-21 21H28A21 21 0 0 1 7 72V28A21 21 0 0 1 28 7Z",
   daily: notched(16, 46, 42.5),
   secret: "M50 3 97 50 50 97 3 50Z",
-  group: polygon(6, 46, 30),
 };
 
 export type Palette = {
@@ -520,58 +519,6 @@ export function rankArt(rank: Pick<Rank, "title">, index: number): BadgeArt {
       sparkles: [0, 0, 0, 1, 2, 3][tier] ?? 0,
       crown: tier === 5,
       laurels: tier >= 4,
-      vertices: era.vertices,
-    });
-  });
-}
-
-/**
- * Звания раздела «Группа»: гербы и печати в академическом золоте и тёмно-синем, отдельно от неона студента.
- * Пять ступеней по форме: лента-вымпел, щит, геральдический «воздушный змей», печать-розетка, коронованный герб.
- */
-const GROUP_ERAS: Record<Tier, { d: string; vertices?: [number, number, number] }> = {
-  1: { d: "M16 6H84V90L50 73 16 90Z" },
-  2: { d: "M13 8H87V44C87 70 71 86 50 95 29 86 13 70 13 44Z" },
-  3: { d: "M50 3 90 20 84 62 50 97 16 62 10 20Z", vertices: [6, 0, 44] },
-  4: { d: notched(24, 48, 43.5), vertices: [12, 0, 44] },
-  5: { d: "M19 22 34 8 50 19 66 8 81 22 89 50C89 75 71 90 50 97 29 90 11 75 11 50Z", vertices: [8, 0, 44] },
-};
-
-const GROUP_CONIC: Partial<Record<Tier, string>> = {
-  3: "#fde68a, #f5a524, #fef3c7, #d97706, #fde68a",
-  4: "#fde68a, #60a5fa, #f5a524, #a78bfa, #fde68a",
-  5: "#fde68a, #f472b6, #60a5fa, #34d399, #f5a524, #fde68a",
-};
-
-/** Ступень звания группы: 20 званий, по 4 на ступень */
-export function groupRankTier(index: number): Tier {
-  return Math.min(5, Math.floor(index / 4) + 1) as Tier;
-}
-
-export function groupRankArt(rank: { title: string }, index: number): BadgeArt {
-  return cached(`g:${rank.title}:${index}`, () => {
-    const tier = groupRankTier(index);
-    const era = GROUP_ERAS[tier];
-    return buildArt({
-      seed: `group:${rank.title}`,
-      tier,
-      shape: era.d,
-      palette: { color: "#f5a524", icon: "#fef3c7", stroke: ["#fde68a", "#b45309"], conic: GROUP_CONIC[tier] },
-      face: (rand) => {
-        const hue = Math.round(218 + (rand() - 0.5) * 20);
-        return [`hsl(${hue} 55% 32%)`, `hsl(${hue} 50% 15%)`, `hsl(${hue} 45% 7%)`];
-      },
-      fx: {
-        glow: true,
-        sheen: true,
-        orbit: tier === 2,
-        iridescent: tier >= 3,
-        halo: tier >= 4,
-        glitch: tier === 5,
-      },
-      sparkles: [0, 0, 0, 1, 2, 3][tier] ?? 0,
-      crown: tier === 5,
-      laurels: tier >= 3,
       vertices: era.vertices,
     });
   });

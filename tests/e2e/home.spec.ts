@@ -14,7 +14,6 @@ test("главная: заголовок, язык, кнопка первого 
     "href",
     "/learn/basics/program-structure",
   );
-  // Общий курс «Java с нуля»: КТ в этот счёт не входят, они в разделе «Группа»
   await expect(page.getByText("16 квестов, 117 этапов")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -55,8 +54,8 @@ test("справочник, 404, sitemap и robots", async ({ page, request }) =
 
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).toContain("/learn/calc/factorial");
-  // Задания КТ — раздел для группы, в карту сайта не попадают
-  expect(sitemap).not.toContain("/learn/kt1/");
+  expect((await request.get("/group")).status()).toBe(404);
+  expect((await request.get("/learn/kt1/multiplication-table")).status()).toBe(404);
   // Превью закрыто от поиска целиком
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
   expect((await request.get("/opengraph-image")).headers()["content-type"]).toContain("image/png");

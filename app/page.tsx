@@ -6,7 +6,6 @@ import { Icon } from "@/components/ui/icon";
 import { getCourse } from "@/lib/content/load";
 import { toOutline } from "@/lib/content/outline";
 import { plural, QUESTS, STAGES } from "@/lib/plural";
-import { coursePath } from "@/lib/progress/selectors";
 
 export const metadata: Metadata = {
   title: { absolute: "Java-Zero — Java с нуля, шаг за шагом" },
@@ -156,10 +155,8 @@ const FAQ = [
 ];
 
 export default function Home() {
-  // Кнопка «Начать» знает весь курс (участника группы она ведёт по пути группы), список — только общий курс
   const course = toOutline(getCourse());
-  const main = coursePath(course);
-  const stagesTotal = main.reduce((sum, q) => sum + q.stages.length, 0);
+  const stagesTotal = course.reduce((sum, q) => sum + q.stages.length, 0);
 
   return (
     <>
@@ -215,7 +212,7 @@ export default function Home() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 id="course" className="font-display text-2xl font-semibold">
-                {plural(main.length, QUESTS)}, {plural(stagesTotal, STAGES)}
+                {plural(course.length, QUESTS)}, {plural(stagesTotal, STAGES)}
               </h2>
               <p className="mt-2 text-muted">
                 Квесты открываются по порядку: каждый опирается на то, что ты уже умеешь.
@@ -226,7 +223,7 @@ export default function Home() {
             </ButtonLink>
           </div>
           <ol className="mt-8 divide-y divide-border border-y border-border">
-            {main.map((quest) => (
+            {course.map((quest) => (
               <li key={quest.id} className="flex items-center gap-4 py-4">
                 <span className="w-8 shrink-0 font-mono text-xs text-muted">{quest.num}</span>
                 <span className="min-w-0 flex-1">

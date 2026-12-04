@@ -11,9 +11,8 @@ import { type Achievement, evaluateAchievements, type GameEvent, RARITY_ORDER, t
 import { CHEST_ID, dailyContext, findDaily, newlyCompleted, pickDaily } from "./daily";
 import { localDay } from "./day";
 import type { Verdict } from "./duel";
-import { type GroupRank, groupLevelInfo, groupRankForLevel, groupXp } from "./group";
 import { isMajorRank, type Rank, rankForLevel } from "./ranks";
-import { isKtKey, levelInfo, MAX_LEVEL, stageXpParts, totalXp, type XpPart } from "./xp";
+import { levelInfo, MAX_LEVEL, stageXpParts, totalXp, type XpPart } from "./xp";
 
 // ——— Отклик: карточки, «+XP», праздничные экраны ———
 
@@ -29,8 +28,6 @@ export type Toast = {
   badge?: Pick<Achievement, "id" | "group" | "rarity" | "secret" | "series" | "icon">;
   /** Значок ранга в карточке нового уровня */
   rank?: Rank;
-  /** Значок звания группы в карточке нового уровня группы */
-  groupRank?: GroupRank;
 };
 
 type ToastStore = { items: Toast[]; push: (toast: Omit<Toast, "id">) => void; dismiss: (id: number) => void };
@@ -88,7 +85,7 @@ function toastAchievement(a: Achievement) {
  * После события: засчитать квесты дня, открыть достижения, показать прирост опыта и новый уровень.
  * silent — пересчёт при загрузке: награды выдаются без карточек и звуков.
  */
-function settle(before: XpSnapshot, event?: GameEvent, silent = false) {
+function settle(before: number, event?: GameEvent, silent = false) {
   const store = useProgress.getState();
 
   const done = newlyCompleted(store);
@@ -125,11 +122,10 @@ function settle(before: XpSnapshot, event?: GameEvent, silent = false) {
 
   const after = currentXp();
   if (silent) return;
-  groupLevelUp(before.group, after.group, fresh.size > 0);
-  if (after.main <= before.main) return;
-  useXpGain.setState({ gain: { id: nextId++, xp: after.main - before.main } });
-  const was = levelInfo(before.main).level;
-  const now = levelInfo(after.main).level;
+  if (after <= before) return;
+  useXpGain.setState({ gain: { id: nextId++, xp: after - before } });
+  const was = levelInfo(before).level;
+  const now = levelInfo(after).level;
   if (now <= was) return;
   // Уровни растут часто: обычный — короткая карточка. Праздничный экран — крупный ранг и каждая сотня уровней,
   // остальные ранги — карточка со значком: при 100 рангах экран иначе всплывал бы каждые несколько этапов
@@ -152,32 +148,7 @@ function settle(before: XpSnapshot, event?: GameEvent, silent = false) {
   }
 }
 
-/** Уровень группы вырос: карточка со званием группы, новое звание — с отдельной подписью */
-function groupLevelUp(xpBefore: number, xpAfter: number, afterSound: boolean) {
-  if (xpAfter <= xpBefore) return;
-  const was = groupLevelInfo(xpBefore).level;
-  const now = groupLevelInfo(xpAfter).level;
-  if (now <= was) return;
-  const rank = groupRankForLevel(now);
-  const newRank = rank.title !== groupRankForLevel(was).title;
-  useToasts.getState().push({
-    icon: rank.icon,
-    title: newRank ? `Звание группы: ${rank.title}` : `Уровень группы ${now}`,
-    desc: newRank ? `Раздел «Группа», уровень ${now}.` : `${rank.title}. Опыт группы растёт за задания КТ.`,
-    tone: "level",
-    groupRank: rank,
-  });
-  if (newRank) sound.rankUp(2);
-  else sound.levelUp(afterSound ? 0.5 : 0);
-}
-
-type XpSnapshot = { main: number; group: number };
-
-/** Опыт до и после события: общий и раздела «Группа» */
-const currentXp = (): XpSnapshot => {
-  const state = useProgress.getState();
-  return { main: totalXp(state), group: groupXp(state, course) };
-};
+const currentXp = (): number => totalXp(useProgress.getState());
 
 // ——— События ———
 
@@ -201,8 +172,7 @@ export function checkFinished(key: string, source: string, passed: boolean): Pas
   }
 
   const before = store.stages[key] ?? { attempts: [] };
-  const isKt = isKtKey(key);
-  const parts = stageXpParts(before, isKt);
+  const parts = stageXpParts(before);
   const xp = parts.reduce((sum, p) => sum + p.xp, 0);
   const firstPass = store.markPassed(key, xp);
   sound.success();
@@ -214,7 +184,6 @@ export function checkFinished(key: string, source: string, passed: boolean): Pas
   const metrics: DailyMetric[] = ["pass"];
   if (!before.fails) metrics.push("passFirstTry");
   if (!before.hintUsed) metrics.push("passNoHint");
-  if (isKt) metrics.push("passKt");
   store.bumpDaily(metrics);
   settle(xpBefore, { type: "pass", key, before, at: Date.now(), source });
   return { firstPass: true, parts, xp };

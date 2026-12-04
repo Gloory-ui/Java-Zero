@@ -1,15 +1,12 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { AccountMenu } from "@/components/account/account-menu";
 import { LevelChip } from "@/components/game/level-chip";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/cn";
 import { BrandLogo } from "./brand-logo";
-import { GroupNavLink } from "./group-nav-link";
 
 // Шапка должна влезать в 375 px: «Справочник» виден с 400 px (он есть и в подвале), «Достижения» и «Профиль» — с 768 px
 // (в профиль ведут чип уровня и кнопка аккаунта), «Лидеры» — с 1024 px (ссылка есть в подвале и в профиле).
-// «Группа» — только участникам группы, с 1024 px: на узких экранах в раздел ведёт плашка на карте курса
 const NAV = [
   { href: "/course", label: "Курс", from: "flex" },
   { href: "/handbook", label: "Справочник", from: "hidden min-[400px]:flex" },
@@ -29,12 +26,9 @@ export function SiteHeader() {
         <BrandLogo />
         <nav aria-label="Разделы сайта" className="ml-auto flex items-center">
           {NAV.map((item) => (
-            <Fragment key={item.href}>
-              <Link href={item.href} className={cn(LINK, item.from)}>
-                {item.label}
-              </Link>
-              {item.href === "/course" && <GroupNavLink className={cn(LINK, "hidden lg:flex")} />}
-            </Fragment>
+            <Link key={item.href} href={item.href} className={cn(LINK, item.from)}>
+              {item.label}
+            </Link>
           ))}
         </nav>
         <LevelChip className="ml-1" />

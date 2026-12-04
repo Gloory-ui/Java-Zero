@@ -1,24 +1,29 @@
 "use client";
 
-import { type HandleCheck, saveHandle } from "@/lib/profile/actions";
-import { supabaseConfig } from "@/lib/supabase/config";
+import { authFetch, type ClientUser, setStoredSession } from "@/lib/auth/client";
+import type { HandleCheck } from "@/lib/profile/actions";
 import { HANDLE_RE, isEmailLogin, normalizeHandle, safeNext } from "./handle";
-import { flushSync, loadSupabase, startAccount } from "./session";
+import { flushSync, startAccount } from "./session";
 
 export type OAuthProvider = "github" | "google";
 
-export type AuthMethods = Record<OAuthProvider | "email", boolean>;
+export type AuthMethods = Record<OAuthProvider | "email" | "yandex", boolean> & { enabled: boolean };
 
 let methods: Promise<AuthMethods> | null = null;
 
-/** Какие способы входа включены в проекте Supabase: кнопки выключенных провайдеров не показываем. */
+/** Какие способы входа включены на сервере: кнопки выключенных провайдеров не показываем. */
 export function fetchAuthMethods(): Promise<AuthMethods> {
   methods ??= (async () => {
-    if (!supabaseConfig) return { github: false, google: false, email: false };
-    const res = await fetch(`${supabaseConfig.url}/auth/v1/settings`, { headers: { apikey: supabaseConfig.key } });
-    if (!res.ok) throw new Error(`Supabase ответил ${res.status}`);
-    const { external = {} } = (await res.json()) as { external?: Record<string, boolean> };
-    return { github: Boolean(external.github), google: Boolean(external.google), email: Boolean(external.email) };
+    const res = await fetch("/api/auth/methods");
+    if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+    const body = (await res.json()) as Partial<AuthMethods>;
+    return {
+      enabled: Boolean(body.enabled),
+      email: Boolean(body.email),
+      yandex: Boolean(body.yandex),
+      github: Boolean(body.github),
+      google: Boolean(body.google),
+    };
   })().catch((error) => {
     methods = null;
     throw error;
@@ -28,19 +33,44 @@ export function fetchAuthMethods(): Promise<AuthMethods> {
 
 export { safeNext };
 
-function callbackUrl(next: string): string {
-  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
-}
-
 export async function signInWithProvider(provider: OAuthProvider, next: string) {
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: callbackUrl(next) } });
-  if (error) throw error;
+  window.location.assign(`/api/auth/${provider}?next=${encodeURIComponent(safeNext(next))}`);
 }
 
-/** Сессия появилась в этой вкладке: подключаем синхронизацию прогресса, как после входа через GitHub */
+/** Сессия появилась в этой вкладке: подключаем синхронизацию прогресса */
 async function activate() {
   await startAccount({ force: true });
+}
+
+class AuthRequestError extends Error {
+  status: number;
+  code?: string;
+  email?: string;
+
+  constructor(message: string, status: number, code?: string, email?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.email = email;
+  }
+}
+
+async function readJson<T>(res: Response): Promise<(T & { error?: string; code?: string; email?: string }) | null> {
+  return (await res.json().catch(() => null)) as (T & { error?: string; code?: string; email?: string }) | null;
+}
+
+async function postAuth<T>(url: string, body: unknown, fallbackError: string, useAuth = false): Promise<T> {
+  const init: RequestInit = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const res = useAuth ? await authFetch(url, init) : await fetch(url, init);
+  const data = await readJson<T>(res);
+  if (!res.ok) {
+    throw new AuthRequestError(data?.error ?? fallbackError, res.status, data?.code, data?.email);
+  }
+  return (data ?? {}) as T;
 }
 
 export type HandleAvailability = "ok" | "taken" | "invalid" | "unknown";
@@ -61,111 +91,107 @@ export async function checkSignupHandle(raw: string): Promise<HandleAvailability
 }
 
 /**
- * Регистрация: письмо с кодом на почту. Ник уходит в данные аккаунта: user_name — чтобы имя в профиле было ником,
- * а не частью почты. false — почта уже зарегистрирована (Supabase в этом случае письмо не шлёт)
+ * Регистрация: письмо с кодом на почту. Ник уходит вместе с заявкой.
+ * false — почта уже зарегистрирована (сервер вернул 409)
  */
-export async function signUp(email: string, password: string, handle: string, next: string): Promise<boolean> {
-  const supabase = await loadSupabase();
-  const nick = normalizeHandle(handle);
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { handle: nick, user_name: nick }, emailRedirectTo: callbackUrl(next) },
+export async function signUp(email: string, password: string, handle: string, _next?: string): Promise<boolean> {
+  const res = await fetch("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim(), password, handle: normalizeHandle(handle) }),
   });
-  if (error) throw error;
-  return (data.user?.identities?.length ?? 0) > 0;
+  if (res.status === 409) return false;
+  const data = await readJson<{ ok?: boolean }>(res);
+  if (!res.ok) throw new AuthRequestError(data?.error ?? "Не удалось зарегистрироваться.", res.status, data?.code);
+  return true;
 }
 
-export async function resendSignupCode(email: string, next: string) {
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email,
-    options: { emailRedirectTo: callbackUrl(next) },
-  });
-  if (error) throw error;
+export async function resendSignupCode(email: string, _next?: string) {
+  await postAuth("/api/auth/signup", { email: email.trim(), resend: true }, "Не удалось отправить код.");
 }
 
 export type SignupResult = { saved: HandleCheck; handle: string | null };
 
 /**
- * Код из письма после регистрации. Ник обычно уже записала база при создании аккаунта (из данных регистрации,
- * при гонке — с цифрами на конце): тогда возвращаем его. Если ника нет, сохраняем выбранный — он нужен для входа
+ * Код из письма после регистрации. Сервер создаёт сессию и возвращает итоговый ник
+ * (при гонке другой пользователь мог успеть занять выбранный — тогда handleSaved = false).
  */
 export async function confirmSignup(email: string, code: string, handle: string): Promise<SignupResult> {
-  const supabase = await loadSupabase();
-  const token = code.replace(/\s/g, "");
-  let { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  // Старые проекты Supabase подтверждают регистрацию только типом signup
-  if (error) ({ data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" }));
-  if (error) throw error;
-  const uid = data.user?.id;
-  let result: SignupResult = { saved: "error", handle: null };
-  if (uid) {
-    const { data: row } = await supabase.from("profiles").select("handle").eq("id", uid).maybeSingle();
-    const current = (row as { handle: string | null } | null)?.handle ?? null;
-    if (current) result = { saved: current === normalizeHandle(handle) ? "ok" : "taken", handle: current };
-    else {
-      const saved = await saveHandle(handle, uid);
-      result = { saved, handle: saved === "ok" ? normalizeHandle(handle) : null };
-    }
+  const nick = normalizeHandle(handle);
+  const data = await postAuth<{
+    access_token?: string;
+    refresh_token?: string;
+    user?: ClientUser;
+    handle?: string | null;
+    handleSaved?: HandleCheck | boolean;
+  }>(
+    "/api/auth/verify",
+    { email: email.trim(), code: code.replace(/\s/g, ""), type: "signup", handle: nick },
+    "Код неверный или устарел. Запроси новый.",
+  );
+  if (!data.access_token || !data.refresh_token) {
+    throw new Error("Сервер не вернул данные сессии.");
   }
+  setStoredSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
   await activate();
-  return result;
+  const saved: HandleCheck =
+    typeof data.handleSaved === "string"
+      ? data.handleSaved === "ok" || data.handleSaved === "taken" || data.handleSaved === "invalid"
+        ? data.handleSaved
+        : "error"
+      : data.handleSaved
+        ? "ok"
+        : "taken";
+  return {
+    saved,
+    handle: data.handle ?? null,
+  };
 }
 
-/** Вход паролем по почте или нику. По нику — через сервер: он знает почту, браузер её не видит */
+/** Вход паролем по почте или нику. При неподтверждённой почте сервер возвращает 403 с code = "email_not_confirmed" */
 export async function signInWithPassword(login: string, password: string) {
-  const supabase = await loadSupabase();
-  if (isEmailLogin(login)) {
-    const { error } = await supabase.auth.signInWithPassword({ email: login.trim(), password });
-    if (error) throw error;
-  } else {
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ handle: login, password }),
-    });
-    const body = (await res.json().catch(() => ({}))) as {
-      error?: string;
-      access_token?: string;
-      refresh_token?: string;
-    };
-    if (!res.ok || !body.access_token || !body.refresh_token) throw new Error(body.error ?? "Не удалось войти.");
-    const { error } = await supabase.auth.setSession({
-      access_token: body.access_token,
-      refresh_token: body.refresh_token,
-    });
-    if (error) throw error;
+  const payload = isEmailLogin(login) ? { login: login.trim(), password } : { handle: login, password };
+  const data = await postAuth<{
+    access_token?: string;
+    refresh_token?: string;
+    user?: ClientUser;
+  }>("/api/auth/login", payload, "Не удалось войти.");
+  if (!data.access_token || !data.refresh_token) {
+    throw new Error("Сервер не вернул данные сессии.");
   }
+  setStoredSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
   await activate();
 }
 
-/** «Забыл пароль»: код на почту. Ссылка в письме тоже работает, если шаблон письма её содержит */
+/** «Забыл пароль»: код на почту */
 export async function requestPasswordReset(email: string) {
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/profile") });
-  if (error) throw error;
+  await postAuth("/api/auth/reset", { email: email.trim() }, "Не удалось отправить код.");
 }
 
-/** Код восстановления: после него студент уже вошёл и задаёт новый пароль */
+/** Код восстановления: после него студент получает сессию и задаёт новый пароль */
 export async function confirmPasswordReset(email: string, code: string) {
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.verifyOtp({ email, token: code.replace(/\s/g, ""), type: "recovery" });
-  if (error) throw error;
+  const data = await postAuth<{
+    access_token?: string;
+    refresh_token?: string;
+    user?: ClientUser;
+  }>(
+    "/api/auth/reset",
+    { email: email.trim(), code: code.replace(/\s/g, "") },
+    "Код неверный или устарел. Запроси новый.",
+  );
+  if (!data.access_token || !data.refresh_token) {
+    throw new Error("Сервер не вернул данные сессии.");
+  }
+  setStoredSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
 }
 
 export async function setNewPassword(password: string) {
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw error;
+  await postAuth("/api/auth/reset", { password }, "Не удалось сохранить пароль.", true);
   await activate();
 }
 
 /** Выход: сначала досылаем несохранённый прогресс. Локальный прогресс остаётся в браузере. */
 export async function signOut() {
   await flushSync();
-  const supabase = await loadSupabase();
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  setStoredSession(null);
 }

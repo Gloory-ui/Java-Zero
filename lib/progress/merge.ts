@@ -1,7 +1,7 @@
+import type { AchievementRow, DailyQuestRow, ProfileRow, StageProgressRow } from "@/lib/db/types";
 import { achievementXp } from "@/lib/game/achievements";
 import { activeDays, streakInfo } from "@/lib/game/streak";
 import { levelInfo, passedStageXp, totalXp } from "@/lib/game/xp";
-import type { AchievementRow, DailyQuestRow, ProfileRow, StageProgressRow } from "@/lib/supabase/database";
 import {
   EMPTY_PROGRESS,
   type GameStats,

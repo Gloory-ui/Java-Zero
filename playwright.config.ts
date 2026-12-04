@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
+  // Один dev-сервер Next начинает отвечать с таймаутами при 8 параллельных браузерах.
+  workers: CI ? 2 : 4,
   reporter: CI ? "github" : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,

@@ -16,10 +16,10 @@ const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
 ];
 
-// Публичные настройки можно задать и без приставки NEXT_: на Render они заведены как PUBLIC_SUPABASE_URL и т. п.
+// Публичные настройки можно задать и без приставки NEXT_: например PUBLIC_SITE_URL или PUBLIC_YANDEX_CLIENT_ID.
 // В браузер Next сам передаёт только NEXT_PUBLIC_*, поэтому короткое имя подставляется под полным при сборке.
 // Если задано полное имя, главное оно
-const PUBLIC_ENV = ["SITE_URL", "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY", "YANDEX_CLIENT_ID"];
+const PUBLIC_ENV = ["SITE_URL", "YANDEX_CLIENT_ID"];
 
 const publicEnv = Object.fromEntries(
   PUBLIC_ENV.map((name) => [
@@ -29,6 +29,7 @@ const publicEnv = Object.fromEntries(
 );
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   env: publicEnv,
 

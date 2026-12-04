@@ -3,12 +3,12 @@ import { hexLine, sinceText } from "@/components/profile/profile-hero";
 import { viewFromPublic } from "@/components/profile/public-profile";
 import { loadCourse } from "@/lib/content/load";
 import { toOutline } from "@/lib/content/outline";
+import type { ProfileRow, PublicProfile } from "@/lib/db/types";
 import { achievementCatalog } from "@/lib/game/achievements";
 import { ACCENTS, availableTitles, BANNERS, FRAMES, HANDLE_RE, isUnlocked, unlockText } from "@/lib/profile/cosmetics";
 import { profileFromRow, profileOnSignIn, profileToPatch } from "@/lib/profile/row";
 import { safeMediaUrl } from "@/lib/profile/safe-url";
 import { EMPTY_PROFILE, type ProfileData } from "@/lib/profile/store";
-import type { ProfileRow, PublicProfile } from "@/lib/supabase/database";
 
 const course = toOutline(loadCourse());
 
@@ -49,12 +49,6 @@ describe("каталог украшений", () => {
     }
   });
 
-  it("украшения не открываются за КТ: контрольные точки видит только группа", () => {
-    for (const item of [...ACCENTS, ...FRAMES, ...BANNERS]) {
-      expect(item.unlock.achievement ?? "", item.id).not.toMatch(/^quest_kt\d+$/);
-    }
-  });
-
   it("id украшений проходят проверку БД, у каждой группы есть бесплатный вариант", () => {
     for (const list of [ACCENTS, FRAMES, BANNERS]) {
       for (const item of list) expect(item.id).toMatch(/^[a-z0-9_-]{1,24}$/);
@@ -73,8 +67,8 @@ describe("каталог украшений", () => {
 
   it("титулы — за закрытые квесты и редкие достижения", () => {
     expect(availableTitles(course, {})).toEqual([]);
-    const titles = availableTitles(course, { quest_kt1: 1, days_60: 2, first_var: 3 }).map((t) => t.text);
-    expect(titles).toEqual(expect.arrayContaining(["ГРОЗА СЕССИИ", "ЖЕЛЕЗНАЯ ВОЛЯ"]));
+    const titles = availableTitles(course, { quest_calc: 1, days_60: 2, first_var: 3 }).map((t) => t.text);
+    expect(titles).toEqual(expect.arrayContaining(["УКРОТИТЕЛЬ СТЕКА", "ЖЕЛЕЗНАЯ ВОЛЯ"]));
     expect(titles).toHaveLength(2);
   });
 
@@ -121,9 +115,7 @@ describe("профиль и облако", () => {
 
 describe("картинки и оформление шапки", () => {
   it("в CSS и <img> попадают только безопасные https-ссылки", () => {
-    expect(
-      safeMediaUrl("https://x.supabase.co/storage/v1/object/public/profile-media/u1/banner.webp?v=1"),
-    ).not.toBeNull();
+    expect(safeMediaUrl("https://storage.yandexcloud.net/java-zero-media-kogo/u1/banner.webp?v=1")).not.toBeNull();
     expect(safeMediaUrl("http://example.com/a.png")).toBeNull();
     expect(safeMediaUrl('https://e.com/a.png") ; background: url("https://evil')).toBeNull();
     expect(safeMediaUrl("javascript:alert(1)")).toBeNull();
@@ -150,7 +142,7 @@ describe("публичная страница", () => {
     frame: "neon",
     banner: "grid",
     banner_url: null,
-    title: "ГРОЗА СЕССИИ",
+    title: "УКРОТИТЕЛЬ СТЕКА",
     showcase: ["first_var"],
     is_public: true,
     xp_total: 1335,
@@ -169,7 +161,7 @@ describe("публичная страница", () => {
   it("открытый профиль показывает статистику, витрину и достижения", () => {
     const view = viewFromPublic(publicRow(), course);
     expect(view.hidden).toBe(false);
-    expect(view).toMatchObject({ stagesPassed: 14, streakDays: 5, title: "ГРОЗА СЕССИИ", showcase: ["first_var"] });
+    expect(view).toMatchObject({ stagesPassed: 14, streakDays: 5, title: "УКРОТИТЕЛЬ СТЕКА", showcase: ["first_var"] });
     expect(view.achievementIds).toEqual(["first_var"]);
   });
 

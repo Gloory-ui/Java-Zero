@@ -2,18 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadCourse, stageBadge } from "@/lib/content/load";
 import { toOutline } from "@/lib/content/outline";
 import { achievementCatalog } from "@/lib/game/achievements";
-import { dailyContext } from "@/lib/game/daily";
-import {
-  coursePath,
-  groupPath,
-  isGroupMember,
-  isQuestUnlocked,
-  isStageUnlocked,
-  nextStage,
-  pathFor,
-  skippedNewStages,
-  visibleCourse,
-} from "@/lib/progress/selectors";
+import { isQuestUnlocked, isStageUnlocked, nextStage, skippedNewStages } from "@/lib/progress/selectors";
 import type { StageProgress } from "@/lib/progress/types";
 
 const course = toOutline(loadCourse());
@@ -34,7 +23,7 @@ const veteran = passed(
 describe("номер этапа", () => {
   it("подставляет номер и общее число этапов с ведущим нулём", () => {
     expect(stageBadge("ЭТАП {n} / {total}", 0, 8)).toBe("ЭТАП 01 / 08");
-    expect(stageBadge("КТ 1 // ЗАДАНИЕ {n}", 5, 6)).toBe("КТ 1 // ЗАДАНИЕ 06");
+    expect(stageBadge("ЗАДАНИЕ {n} / {total}", 5, 10)).toBe("ЗАДАНИЕ 06 / 10");
   });
 
   it("номера идут подряд в каждом квесте", () => {
@@ -45,8 +34,8 @@ describe("номер этапа", () => {
 });
 
 describe("порядок курса", () => {
-  it("139 этапов, «Фундамент» начинается с первой программы", () => {
-    expect(course.flatMap((q) => q.stages)).toHaveLength(139);
+  it("117 этапов, «Фундамент» начинается с первой программы", () => {
+    expect(course.flatMap((q) => q.stages)).toHaveLength(117);
     expect(quest("basics").stages[0].id).toBe("program-structure");
   });
 
@@ -62,7 +51,7 @@ describe("старый прогресс после перестройки кур
   it("квест со сданными этапами остаётся открытым, хотя в «Фундаменте» появились новые этапы", () => {
     expect(isQuestUnlocked(veteran, course, quest("loops_prep"))).toBe(true);
     expect(isStageUnlocked(veteran, course, quest("loops_prep"), 3)).toBe(true);
-    expect(isQuestUnlocked(veteran, course, quest("kt1"))).toBe(false);
+    expect(isQuestUnlocked(veteran, course, quest("calc"))).toBe(false);
   });
 
   it("новые этапы сразу после сданных открыты", () => {
@@ -123,101 +112,35 @@ const MAIN = [
   "project",
 ];
 
-describe("два раздела: «Java с нуля» и «Группа»", () => {
+describe("цепочка квестов курса", () => {
   const stagesOf = (...ids: string[]) =>
     course.filter((q) => ids.includes(q.id)).flatMap((q) => q.stages.map((s) => `${q.id}/${s.id}`));
-  /** Прошёл «Фундамент» и «Циклы» */
   const loopsDone = passed(...stagesOf("basics", "loops_prep"));
-  /** Участник группы: так ответил сервер (groupMember в браузере ставит lib/group/access.ts) */
-  const member = (p: ReturnType<typeof passed>) => ({ ...p, groupMember: true });
 
-  it("общий курс — без КТ; путь группы — подготовка, потом КТ", () => {
-    expect(coursePath(course).map((q) => q.id)).toEqual(MAIN);
-    expect(groupPath(course).map((q) => q.id)).toEqual([
-      "basics",
-      "loops_prep",
-      "kt1",
-      "arrays_prep",
-      "kt2",
-      "oop_prep",
-      "kt3",
-    ]);
+  it("все 16 квестов идут по единому пути", () => {
+    expect(course.map((q) => q.id)).toEqual(MAIN);
   });
 
-  it("гость раздела не видит КТ, и она у него не открывается; «Калькулятор» открыт после «Циклов»", () => {
-    expect(isGroupMember(loopsDone)).toBe(false);
-    expect(visibleCourse(loopsDone, course).map((q) => q.id)).toEqual(MAIN);
-    expect(isQuestUnlocked(loopsDone, course, quest("kt1"))).toBe(false);
+  it("«Калькулятор» открывается после «Циклов», «Массивы» — после «Калькулятора», «Классы» — после «Массивов»", () => {
     expect(isQuestUnlocked(loopsDone, course, quest("calc"))).toBe(true);
+    expect(isQuestUnlocked(loopsDone, course, quest("arrays_prep"))).toBe(false);
     expect(nextStage(loopsDone, course)).toEqual({ questId: "calc", stageId: "splash" });
-  });
 
-  it("участник группы: КТ 1 открывается после подготовки, «Продолжить» в группе ведёт к ней", () => {
-    expect(isQuestUnlocked(member(passed()), course, quest("kt1"))).toBe(false);
-    const p = member(loopsDone);
-    expect(visibleCourse(p, course)).toHaveLength(course.length);
-    expect(isQuestUnlocked(p, course, quest("kt1"))).toBe(true);
-    expect(nextStage(p, course, groupPath(course))).toEqual({ questId: "kt1", stageId: "multiplication-table" });
-    // На карте общего курса он идёт дальше по общему курсу
-    expect(nextStage(p, course)).toEqual({ questId: "calc", stageId: "splash" });
-  });
-
-  it("путь студента: участник на квесте пути группы идёт по нему, на «Калькуляторе» — по общему курсу", () => {
-    const p = member(loopsDone);
-    expect(pathFor(p, course, "loops_prep")).toBe("group");
-    expect(pathFor(p, course, "kt1")).toBe("group");
-    expect(pathFor(p, course, "calc")).toBe("course");
-    expect(pathFor(loopsDone, course, "loops_prep")).toBe("course");
-  });
-
-  it("сданный в браузере этап КТ доступа к группе не даёт: членство решает сервер", () => {
-    const oldStudent = passed("kt1/multiplication-table");
-    expect(isGroupMember(oldStudent)).toBe(false);
-    expect(visibleCourse(oldStudent, course).map((q) => q.id)).toEqual(MAIN);
-    // Старая отметка stats.group из браузера тоже не в счёт
-    expect(isGroupMember({ ...oldStudent, stats: { group: 1 } } as ReturnType<typeof passed>)).toBe(false);
-    expect(isGroupMember(member(oldStudent))).toBe(true);
-  });
-
-  it("«Выпускник» — за общий курс: задания КТ для него не нужны", () => {
-    const graduate = achievementCatalog(course).find((a) => a.id === "graduate");
-    const main = coursePath(course).reduce((n, q) => n + q.stages.length, 0);
-    expect(graduate?.goal).toBe(main);
-  });
-
-  it("квест дня про КТ выпадает только участнику группы с открытой КТ", () => {
-    expect(dailyContext(loopsDone, course).ktOpen).toBe(false);
-    expect(dailyContext(member(loopsDone), course).ktOpen).toBe(true);
-    // Гостю раздела этапы КТ не считаются оставшимися
-    const left = (p: ReturnType<typeof passed>) => dailyContext(p, course).remainingStages;
-    const ktStages = course.filter((q) => q.track === "group").reduce((n, q) => n + q.stages.length, 0);
-    expect(left(member(passed())) - left(passed())).toBe(ktStages);
-  });
-
-  it("«Массивы»: в общем курсе — после «Калькулятора», у группы — сразу после КТ 1; КТ 2 — после «Массивов»", () => {
-    const kt1Done = member(passed(...stagesOf("basics", "loops_prep", "kt1")));
-    expect(isQuestUnlocked(kt1Done, course, quest("arrays_prep"))).toBe(true);
-    expect(isQuestUnlocked(member(loopsDone), course, quest("arrays_prep"))).toBe(false);
-    expect(isQuestUnlocked(kt1Done, course, quest("kt2"))).toBe(false);
-    expect(nextStage(kt1Done, course, groupPath(course))).toEqual({ questId: "arrays_prep", stageId: "array-basics" });
-
-    const arraysDone = member(passed(...stagesOf("basics", "loops_prep", "kt1", "arrays_prep")));
-    expect(isQuestUnlocked(arraysDone, course, quest("kt2"))).toBe(true);
-    // Гость, прошедший «Калькулятор», идёт в «Массивы» по общему курсу
     const calcDone = passed(...stagesOf("basics", "loops_prep", "calc"));
     expect(isQuestUnlocked(calcDone, course, quest("arrays_prep"))).toBe(true);
-    expect(isQuestUnlocked(calcDone, course, quest("kt2"))).toBe(false);
+    expect(isQuestUnlocked(calcDone, course, quest("oop_prep"))).toBe(false);
+
+    const arraysDone = passed(...stagesOf("basics", "loops_prep", "calc", "arrays_prep"));
+    expect(isQuestUnlocked(arraysDone, course, quest("oop_prep"))).toBe(true);
+    expect(isQuestUnlocked(arraysDone, course, quest("inheritance"))).toBe(false);
+
+    const oopDone = passed(...stagesOf("basics", "loops_prep", "calc", "arrays_prep", "oop_prep"));
+    expect(isQuestUnlocked(oopDone, course, quest("inheritance"))).toBe(true);
   });
 
-  it("«Классы»: у группы — после КТ 2, КТ 3 — после «Классов»; «Наследование» — только в общем курсе", () => {
-    const kt2Done = member(passed(...stagesOf("basics", "loops_prep", "kt1", "arrays_prep", "kt2")));
-    expect(isQuestUnlocked(kt2Done, course, quest("oop_prep"))).toBe(true);
-    expect(isQuestUnlocked(kt2Done, course, quest("kt3"))).toBe(false);
-    expect(nextStage(kt2Done, course, groupPath(course))).toEqual({ questId: "oop_prep", stageId: "class-object" });
-
-    const oopDone = member(passed(...stagesOf("basics", "loops_prep", "kt1", "arrays_prep", "kt2", "oop_prep")));
-    expect(isQuestUnlocked(oopDone, course, quest("kt3"))).toBe(true);
-    expect(isQuestUnlocked(oopDone, course, quest("inheritance"))).toBe(true);
-    expect(quest("inheritance").groupAfter).toBeUndefined();
+  it("«Выпускник» требует сдать все 117 этапов курса", () => {
+    const graduate = achievementCatalog(course).find((a) => a.id === "graduate");
+    const total = course.reduce((n, q) => n + q.stages.length, 0);
+    expect(graduate?.goal).toBe(total);
   });
 });

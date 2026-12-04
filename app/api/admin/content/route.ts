@@ -3,27 +3,31 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin/server";
 import { getCourse } from "@/lib/content/load";
 import { forgetOverrides, type OverrideRow, QUEST_FIELDS, STAGE_FIELDS } from "@/lib/content/overrides";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { isDatabaseEnabled, query } from "@/lib/db/pool";
 
-// Тексты курса отдаются только админу: среди них задания «Группы», поэтому они не вшиты в страницу админки.
-// Маршруты в Next 16 не кэшируются по умолчанию, каждый запрос проходит requireAdmin
+// Тексты курса отдаются только админу. Маршруты в Next 16 не кэшируются по умолчанию, каждый запрос проходит requireAdmin
 const noStore = { "Cache-Control": "no-store" };
 
 /** Тексты курса из файлов (то, что правится) и текущие правки */
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
-  if (!supabaseAdmin) return Response.json({ error: "Аккаунты на сайте не настроены" }, { status: 503 });
+  if (!isDatabaseEnabled())
+    return Response.json({ error: "База данных не настроена." }, { status: 503, headers: noStore });
 
-  const { data, error } = await supabaseAdmin
-    .from("content_overrides")
-    .select("quest_id, stage_id, field, value, updated_at");
-  if (error) return Response.json({ error: "База недоступна" }, { status: 503, headers: noStore });
+  let rows: (OverrideRow & { updated_at: string })[];
+  try {
+    const result = await query<OverrideRow & { updated_at: string }>(
+      "select quest_id, stage_id, field, value, updated_at from public.content_overrides",
+    );
+    rows = result.rows;
+  } catch {
+    return Response.json({ error: "База недоступна" }, { status: 503, headers: noStore });
+  }
 
   const quests = getCourse().map((q) => ({
     id: q.id,
     num: q.num,
-    track: q.track,
     title: q.title,
     subtitle: q.subtitle,
     stages: q.stages.map((s) => ({
@@ -37,7 +41,7 @@ export async function GET(request: Request) {
       "quiz.hint": s.quiz.hint,
     })),
   }));
-  return Response.json({ quests, overrides: data as (OverrideRow & { updated_at: string })[] }, { headers: noStore });
+  return Response.json({ quests, overrides: rows }, { headers: noStore });
 }
 
 const saveSchema = z.object({
@@ -52,7 +56,8 @@ const saveSchema = z.object({
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
-  if (!supabaseAdmin) return Response.json({ error: "Аккаунты на сайте не настроены" }, { status: 503 });
+  if (!isDatabaseEnabled())
+    return Response.json({ error: "База данных не настроена." }, { status: 503, headers: noStore });
 
   const parsed = saveSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Неверный запрос" }, { status: 400, headers: noStore });
@@ -60,19 +65,33 @@ export async function POST(request: Request) {
 
   const quest = getCourse().find((q) => q.id === quest_id);
   const stage = stage_id ? quest?.stages.find((s) => s.id === stage_id) : undefined;
-  if (!quest || (stage_id && !stage)) return Response.json({ error: "Нет такого квеста или этапа" }, { status: 404 });
+  if (!quest || (stage_id && !stage)) {
+    return Response.json({ error: "Нет такого квеста или этапа" }, { status: 404, headers: noStore });
+  }
   const allowed: readonly string[] = stage_id ? STAGE_FIELDS : QUEST_FIELDS;
-  if (!allowed.includes(field)) return Response.json({ error: "Это поле не правится" }, { status: 400 });
+  if (!allowed.includes(field)) {
+    return Response.json({ error: "Это поле не правится" }, { status: 400, headers: noStore });
+  }
 
-  const table = supabaseAdmin.from("content_overrides");
-  const { error } =
-    value === null || !value.trim()
-      ? await table.delete().match({ quest_id, stage_id, field })
-      : await table.upsert(
-          { quest_id, stage_id, field, value, updated_by: admin.userId, updated_at: new Date().toISOString() },
-          { onConflict: "quest_id,stage_id,field" },
-        );
-  if (error) return Response.json({ error: "Не сохранилось: база недоступна" }, { status: 503, headers: noStore });
+  try {
+    if (value === null || !value.trim()) {
+      await query("delete from public.content_overrides where quest_id = $1 and stage_id = $2 and field = $3", [
+        quest_id,
+        stage_id,
+        field,
+      ]);
+    } else {
+      await query(
+        `insert into public.content_overrides (quest_id, stage_id, field, value, updated_by, updated_at)
+         values ($1, $2, $3, $4, $5, now())
+         on conflict (quest_id, stage_id, field)
+         do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+        [quest_id, stage_id, field, value, admin.userId],
+      );
+    }
+  } catch {
+    return Response.json({ error: "Не сохранилось: база недоступна" }, { status: 503, headers: noStore });
+  }
 
   forgetOverrides();
   // Название квеста видно на карте курса и на всех его этапах; текст этапа — только на его странице

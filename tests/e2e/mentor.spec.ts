@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("ментор: вопрос уходит с контекстом этапа, ответ рендерится как Markdown", async ({ page }) => {
   let sent: Record<string, unknown> | null = null;
-  // Настоящий Gemini в тестах не вызываем: подменяем ответ маршрута
+  // Настоящий YandexGPT в тестах не вызываем: подменяем ответ маршрута
   await page.route("**/api/ai", async (route) => {
     sent = route.request().postDataJSON();
     await route.fulfill({

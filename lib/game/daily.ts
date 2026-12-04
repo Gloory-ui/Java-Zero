@@ -1,6 +1,6 @@
 import type { QuestOutline } from "@/lib/content/outline";
 import type { IconName } from "@/lib/icons";
-import { isQuestUnlocked, isStagePassed, visibleCourse } from "@/lib/progress/selectors";
+import { isStagePassed } from "@/lib/progress/selectors";
 import type { DailyMetric, DailyState, ProgressData } from "@/lib/progress/types";
 import { hashString } from "./day";
 
@@ -15,8 +15,8 @@ export type DailyTemplate = {
   metric: DailyMetric;
   goal: number;
   xp: number;
-  /** Квест имеет смысл, только если впереди есть несданные этапы или открытая КТ */
-  needs?: "stages" | "kt";
+  /** Квест имеет смысл, только если впереди есть несданные этапы */
+  needs?: "stages";
 };
 
 export const DAILY_TEMPLATES: readonly DailyTemplate[] = [
@@ -99,16 +99,6 @@ export const DAILY_TEMPLATES: readonly DailyTemplate[] = [
     goal: 1,
     xp: 60,
   },
-  {
-    id: "kt_task",
-    tier: "hard",
-    icon: "trophy",
-    title: "Сдай задание КТ",
-    metric: "passKt",
-    goal: 1,
-    xp: 60,
-    needs: "kt",
-  },
 ];
 
 /** Сундук дня: все три квеста выполнены */
@@ -119,25 +109,18 @@ const TIERS: readonly DailyTier[] = ["easy", "medium", "hard"];
 
 export const findDaily = (id: string) => DAILY_TEMPLATES.find((t) => t.id === id);
 
-export type DailyContext = { remainingStages: number; ktOpen: boolean };
+export type DailyContext = { remainingStages: number };
 
-/** Квесты группы (КТ) считаются только у участника группы: остальным они не видны */
-export function dailyContext(
-  p: Pick<ProgressData, "stages"> & { groupMember?: boolean },
-  course: QuestOutline[],
-): DailyContext {
+export function dailyContext(p: Pick<ProgressData, "stages">, course: QuestOutline[]): DailyContext {
   let remainingStages = 0;
-  let ktOpen = false;
-  for (const quest of visibleCourse(p, course)) {
-    const left = quest.stages.filter((s) => !isStagePassed(p, quest.id, s.id)).length;
-    remainingStages += left;
-    if (left > 0 && quest.track === "group" && isQuestUnlocked(p, course, quest)) ktOpen = true;
+  for (const quest of course) {
+    remainingStages += quest.stages.filter((s) => !isStagePassed(p, quest.id, s.id)).length;
   }
-  return { remainingStages, ktOpen };
+  return { remainingStages };
 }
 
 const available = (t: DailyTemplate, ctx: DailyContext) =>
-  t.needs === "kt" ? ctx.ktOpen : t.needs === "stages" ? ctx.remainingStages >= t.goal : true;
+  t.needs === "stages" ? ctx.remainingStages >= t.goal : true;
 
 /**
  * Три квеста дня: лёгкий, средний и тяжёлый. Выбор зависит только от даты, поэтому совпадает на всех устройствах

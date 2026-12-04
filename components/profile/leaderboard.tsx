@@ -6,13 +6,13 @@ import { useEffect, useState } from "react";
 import { CountUp } from "@/components/game/count-up";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import type { LeaderRow } from "@/lib/db/types";
 import { rankForLevel } from "@/lib/game/ranks";
 import { levelInfo } from "@/lib/game/xp";
 import { accentById } from "@/lib/profile/cosmetics";
 import { fetchLeaderboard, PublicDataError } from "@/lib/profile/public";
 import { safeMediaUrl } from "@/lib/profile/safe-url";
 import { useProfile } from "@/lib/profile/store";
-import type { LeaderRow } from "@/lib/supabase/database";
 import { ProfileAvatar } from "./profile-avatar";
 
 type Period = "week" | "all";

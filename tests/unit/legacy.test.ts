@@ -61,15 +61,15 @@ describe("перенос прогресса со старого сайта", () 
       java_zero_streak: "NaN",
       java_zero_achievements: "{oops",
       java_zero_ai_persona: "rude",
-      java_zero_unlocked_kt1: "99",
-      java_zero_code_saves_kt1: "not json",
+      java_zero_unlocked_calc: "99",
+      java_zero_code_saves_calc: "not json",
     };
     const data = readLegacyProgress((key) => broken[key] ?? null, NOW);
     expect(data?.cleanRun).toBe(0);
     expect(data?.achievements).toEqual({});
     expect(data?.persona).toBe("chill");
     expect(data?.sound).toBe(true);
-    expect(Object.keys(data?.stages ?? {}).filter((k) => k.startsWith("kt1/"))).toHaveLength(6);
+    expect(Object.keys(data?.stages ?? {}).filter((k) => k.startsWith("calc/"))).toHaveLength(4);
   });
 
   it("старые номера этапов указывают на существующие этапы курса", () => {

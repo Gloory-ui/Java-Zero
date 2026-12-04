@@ -1,6 +1,6 @@
 "use client";
 
-import { loadSupabase } from "@/lib/account/session";
+import { authFetch } from "@/lib/auth/client";
 
 export type MediaKind = "avatar" | "banner";
 
@@ -47,12 +47,20 @@ export async function prepareImage(file: File, kind: MediaKind): Promise<Blob> {
   return blob;
 }
 
-/** Загружает картинку в папку аккаунта и возвращает публичную ссылку. Параметр v сбрасывает кэш после замены */
-export async function uploadImage(uid: string, kind: MediaKind, blob: Blob): Promise<string> {
-  const supabase = await loadSupabase();
-  const path = `${uid}/${kind}.webp`;
-  const bucket = supabase.storage.from("profile-media");
-  const { error } = await bucket.upload(path, blob, { upsert: true, contentType: blob.type, cacheControl: "3600" });
-  if (error) throw new MediaError(`Хранилище не приняло картинку: ${error.message}`);
-  return `${bucket.getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+/** Загружает картинку на сервер и возвращает публичную ссылку. */
+export async function uploadImage(_uid: string, kind: MediaKind, blob: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("kind", kind);
+  form.append("file", blob, `${kind}.webp`);
+  let res: Response;
+  try {
+    res = await authFetch("/api/profile/media", { method: "POST", body: form });
+  } catch {
+    throw new MediaError("Нет связи с сервером. Проверь интернет.");
+  }
+  const body = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+  if (!res.ok || !body?.url) {
+    throw new MediaError(body?.error ?? `Хранилище не приняло картинку (код ${res.status}).`);
+  }
+  return body.url;
 }

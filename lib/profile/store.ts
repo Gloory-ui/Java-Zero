@@ -5,12 +5,12 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { DEFAULT_LOOK } from "./cosmetics";
 
-/** Оформление и данные профиля. Гость меняет оформление локально, аккаунт синхронизирует всё с Supabase */
+/** Оформление и данные профиля. Гость меняет оформление локально, аккаунт синхронизирует всё с сервером */
 export type ProfileData = {
   accent: string;
   frame: string;
   banner: string;
-  /** Свой баннер и аватар — ссылки на картинки в хранилище Supabase */
+  /** Свой баннер и аватар — ссылки на картинки в хранилище */
   bannerUrl: string | null;
   avatarUrl: string | null;
   /** Выбранный титул; null — показываем ранг */

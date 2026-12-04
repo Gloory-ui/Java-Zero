@@ -1,42 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
+import { fulfillAdminRpc, mockSignedInAccount, TEST_USER } from "./helpers/auth";
 
-// Админка с подменёнными ответами Supabase и /api/admin/content: настоящих аккаунтов и правок тест не создаёт.
-// Без ключей Supabase (как в CI) аккаунты выключены — тогда проверяется только экран «не настроены»
+// Админские API подменяются на уровне HTTP: тест не требует настоящей БД и не меняет облачные данные.
+const ADMIN = { ...TEST_USER, id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "boss@example.com", name: "boss" };
 
-function fakeJwt(sub: string): string {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, exp, role: "authenticated", aud: "authenticated" })}.sig`;
-}
-
-const ADMIN = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "boss@example.com", aud: "authenticated" };
-
-/** Вошедший пользователь: сессия в localStorage (ключ java-zero-auth), как её хранит supabase-js */
 async function signIn(page: Page, { admin }: { admin: boolean }) {
-  const user = { ...ADMIN, identities: [{ id: ADMIN.id, provider: "email" }], user_metadata: { user_name: "boss" } };
-  const session = {
-    access_token: fakeJwt(ADMIN.id),
-    refresh_token: "refresh-token",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    user,
-  };
-  await page.addInitScript((value) => localStorage.setItem("java-zero-auth", value), JSON.stringify(session));
-  // Синхронизация прогресса после входа получает пустые таблицы; конкретные подмены ниже важнее этой
-  await page.route("**/rest/v1/**", (route) =>
-    route.fulfill({ status: route.request().method() === "GET" ? 200 : 204, json: [] }),
-  );
-  await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }));
-  await page.route("**/rest/v1/rpc/is_admin", (route) => route.fulfill({ json: admin }));
+  await mockSignedInAccount(page, ADMIN);
+  await page.route("**/api/admin/rpc", (route) => fulfillAdminRpc(route, { is_admin: () => admin }));
 }
 
-/** Админка доступна только со включёнными аккаунтами; без них тест про права пропускается */
-async function skipWithoutAccounts(page: Page) {
+async function waitForAdmin(page: Page) {
   const disabled = page.getByText("Аккаунты на сайте не настроены");
   const ready = page.getByRole("navigation", { name: "Разделы админки" }).or(page.getByText("Нет доступа"));
   await expect(disabled.or(ready).first()).toBeVisible({ timeout: 15_000 });
-  test.skip(await disabled.isVisible(), "Аккаунты не настроены в этой сборке");
+  expect(await disabled.isVisible()).toBe(false);
 }
 
 const ROWS = [
@@ -86,7 +63,7 @@ test("админка без входа просит войти", async ({ page }
 test("не админ видит «Нет доступа» и не получает вкладок", async ({ page }) => {
   await signIn(page, { admin: false });
   await page.goto("/admin/leaderboard");
-  await skipWithoutAccounts(page);
+  await waitForAdmin(page);
   await expect(page.getByRole("heading", { name: "Нет доступа" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Разделы админки" })).toHaveCount(0);
 });
@@ -94,16 +71,21 @@ test("не админ видит «Нет доступа» и не получа�
 test("лидерборд: признаки накрутки и снятие с рейтинга с причиной", async ({ page }) => {
   await signIn(page, { admin: true });
   let rows = ROWS;
-  await page.route("**/rest/v1/rpc/admin_leaderboard", (route) => route.fulfill({ json: rows }));
   let banBody: Record<string, unknown> = {};
-  await page.route("**/rest/v1/rpc/admin_set_leaderboard_ban", async (route) => {
-    banBody = route.request().postDataJSON();
-    rows = ROWS.map((r) => (r.handle === "cheater" ? { ...r, banned: true, ban_reason: "накрутка" } : r));
-    await route.fulfill({ status: 204 });
-  });
+  await page.route("**/api/admin/rpc", (route) =>
+    fulfillAdminRpc(route, {
+      is_admin: () => true,
+      admin_leaderboard: () => rows,
+      admin_set_leaderboard_ban: (args) => {
+        banBody = args;
+        rows = ROWS.map((r) => (r.handle === "cheater" ? { ...r, banned: true, ban_reason: "накрутка" } : r));
+        return null;
+      },
+    }),
+  );
 
   await page.goto("/admin/leaderboard");
-  await skipWithoutAccounts(page);
+  await waitForAdmin(page);
   const cheater = page.getByRole("listitem").filter({ hasText: "@cheater" });
   await expect(cheater.getByText("+4580 XP не засчитано")).toBeVisible();
   await expect(cheater.getByText("3 чужих строк")).toBeVisible();
@@ -160,7 +142,7 @@ test("квесты: правка названия этапа уходит на �
   });
 
   await page.goto("/admin/quests");
-  await skipWithoutAccounts(page);
+  await waitForAdmin(page);
   await page.getByRole("button", { name: "Коробки памяти" }).click();
   const title = page.getByLabel("Название этапа");
   await expect(title).toHaveValue("Коробки памяти");

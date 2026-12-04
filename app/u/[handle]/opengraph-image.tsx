@@ -2,12 +2,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { BrandMark } from "@/components/site/brand-mark";
+import { isDatabaseEnabled, query } from "@/lib/db/pool";
+import type { PublicProfile } from "@/lib/db/types";
 import { rankForLevel } from "@/lib/game/ranks";
 import { levelInfo } from "@/lib/game/xp";
 import { accentById, HANDLE_RE } from "@/lib/profile/cosmetics";
 import { safeMediaUrl } from "@/lib/profile/safe-url";
-import { supabaseConfig } from "@/lib/supabase/config";
-import type { PublicProfile } from "@/lib/supabase/database";
 
 export const alt = "Профиль студента Java-Zero";
 export const size = { width: 1200, height: 630 };
@@ -22,33 +22,37 @@ const BODY = "Onest, Onest Cyrillic";
 
 /** Профиль по нику. Несуществующий или недоступный — null. У скрытого база не отдаёт статистику и достижения */
 async function loadProfile(handle: string): Promise<PublicProfile | null> {
-  if (!supabaseConfig || !HANDLE_RE.test(handle)) return null;
+  if (!isDatabaseEnabled() || !HANDLE_RE.test(handle)) return null;
   try {
-    const res = await fetch(`${supabaseConfig.url}/rest/v1/rpc/get_public_profile`, {
-      method: "POST",
-      headers: {
-        apikey: supabaseConfig.key,
-        Authorization: `Bearer ${supabaseConfig.key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ p_handle: handle }),
-      signal: AbortSignal.timeout(4000),
-    });
-    return res.ok ? ((await res.json()) as PublicProfile | null) : null;
+    const { rows } = await query<{ profile: PublicProfile | null }>("select public.get_public_profile($1) as profile", [
+      handle,
+    ]);
+    return rows[0]?.profile ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function hostOf(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname;
   } catch {
     return null;
   }
 }
 
 /**
- * Откуда сервер скачивает аватар: хранилище Supabase и аватары GitHub, Google и Яндекса. Ссылку на аватар студент
+ * Откуда сервер скачивает аватар: хранилище S3 и аватары GitHub, Google и Яндекса. Ссылку на аватар студент
  * может поменять сам, и без списка сервер ходил бы по любому адресу, который ему подсунули
  */
 function avatarHostAllowed(url: string): boolean {
   const host = new URL(url).hostname;
-  const storage = supabaseConfig ? new URL(supabaseConfig.url).hostname : null;
+  const s3Hosts = [hostOf(process.env.S3_PUBLIC_URL), hostOf(process.env.S3_ENDPOINT)].filter(
+    (h): h is string => h !== null,
+  );
   return (
-    host === storage ||
+    s3Hosts.includes(host) ||
     host === "avatars.githubusercontent.com" ||
     host === "avatars.yandex.net" ||
     host.endsWith(".googleusercontent.com")

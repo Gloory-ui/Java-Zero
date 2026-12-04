@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { loadCourse, loadGroupPath } from "@/lib/content/load";
-import { groupSchema, questSchema, stageSchema } from "@/lib/content/schema";
+import { loadCourse } from "@/lib/content/load";
+import { questSchema, stageSchema } from "@/lib/content/schema";
 
 describe("курс из content/quests", () => {
   const course = loadCourse();
 
-  // Квесты 06–15 общего курса: каждый открывается после предыдущего
+  // Квесты 05–15: каждый открывается после предыдущего
   const LATER = [
+    "inheritance",
     "interfaces",
     "strings",
     "exceptions",
@@ -20,62 +20,22 @@ describe("курс из content/quests", () => {
     "project",
   ];
 
-  it("общий курс идёт по цепочке без КТ: «Калькулятор» открывается сразу после «Циклов»", () => {
-    expect(course.map((q) => q.id)).toEqual([
-      "basics",
-      "loops_prep",
-      "kt1",
-      "calc",
-      "arrays_prep",
-      "kt2",
-      "oop_prep",
-      "kt3",
-      "inheritance",
-      ...LATER,
-    ]);
-    const tracks = ["course", "course", "group", "course", "course", "group", "course", "group", "course"];
-    expect(course.map((q) => q.track)).toEqual([...tracks, ...LATER.map(() => "course")]);
+  it("все 16 квестов идут по цепочке unlockAfter: «Калькулятор» открывается сразу после «Циклов»", () => {
+    expect(course.map((q) => q.id)).toEqual(["basics", "loops_prep", "calc", "arrays_prep", "oop_prep", ...LATER]);
     expect(course.map((q) => q.unlockAfter)).toEqual([
       null,
       "basics",
-      null,
       "loops_prep",
       "calc",
-      null,
       "arrays_prep",
-      null,
       "oop_prep",
-      "inheritance",
       ...LATER.slice(0, -1),
     ]);
   });
 
-  it("путь группы: подготовка из общего курса, потом КТ; «Калькулятор» на пути не стоит", () => {
-    expect(course.map((q) => q.groupAfter)).toEqual([
-      null,
-      "basics",
-      "loops_prep",
-      undefined,
-      "kt1",
-      "arrays_prep",
-      "kt2",
-      "oop_prep",
-      undefined,
-      ...LATER.map(() => undefined),
-    ]);
-    const group = loadGroupPath();
-    expect(group.steps).toEqual([
-      { prep: ["basics", "loops_prep"], kt: "kt1" },
-      { prep: ["arrays_prep"], kt: "kt2" },
-      { prep: ["oop_prep"], kt: "kt3" },
-    ]);
-    // Код приглашения хранится только в базе (group_settings): в git его быть не должно
-    expect(readFileSync("content/group.yaml", "utf8")).not.toMatch(/^invite:/m);
-  });
-
-  it("139 этапов; у каждого есть теория, стартовый код, решение и тесты", () => {
+  it("117 этапов; у каждого есть теория, стартовый код, решение и тесты", () => {
     const stages = course.flatMap((q) => q.stages);
-    expect(stages).toHaveLength(139);
+    expect(stages).toHaveLength(117);
     for (const s of stages) {
       expect(s.theory.length, s.id).toBeGreaterThan(20);
       expect(s.starter, s.id).toContain("class");
@@ -92,8 +52,8 @@ describe("курс из content/quests", () => {
     }
   });
 
-  it("общий курс не упоминает КТ: его видят все, а КТ — только группа", () => {
-    for (const q of course.filter((quest) => quest.track === "course")) {
+  it("в курсе не осталось упоминаний КТ и билетов", () => {
+    for (const q of course) {
       for (const s of q.stages) {
         const text = [s.title, s.theory, s.pitfalls, ...s.hints, JSON.stringify(s.quiz), JSON.stringify(s.exam)].join(
           " ",
@@ -133,18 +93,9 @@ describe("схема контента", () => {
 
   it("ловит id с пробелами и имя файла не по правилам Java", () => {
     expect(stageSchema.safeParse({ ...stage, id: "Мой этап" }).success).toBe(false);
-    const quest = { id: "kt2", num: "КТ", title: "КТ 2", subtitle: "…", order: 5, unlockAfter: "calc" };
-    const rank = { title: "Ранг", icon: "star", color: "#ffffff" };
-    expect(questSchema.safeParse({ ...quest, rank, fileName: "KT2.java" }).success).toBe(true);
-    expect(questSchema.safeParse({ ...quest, rank, fileName: "kt2.java" }).success).toBe(false);
-  });
-
-  it("квест без track — из общего курса; путь группы требует хотя бы один шаг", () => {
     const quest = { id: "arrays", num: "03", title: "Массивы", subtitle: "…", order: 5, unlockAfter: "calc" };
     const rank = { title: "Ранг", icon: "star", color: "#ffffff" };
-    expect(questSchema.parse({ ...quest, rank, fileName: "Arrays.java" }).track).toBe("course");
-    const group = { title: "Группа", subtitle: "КТ", steps: [{ prep: ["basics"], kt: "kt1" }] };
-    expect(groupSchema.safeParse(group).success).toBe(true);
-    expect(groupSchema.safeParse({ ...group, steps: [] }).success).toBe(false);
+    expect(questSchema.safeParse({ ...quest, rank, fileName: "Arrays.java" }).success).toBe(true);
+    expect(questSchema.safeParse({ ...quest, rank, fileName: "arrays.java" }).success).toBe(false);
   });
 });

@@ -16,7 +16,6 @@ export const ACCENTS: readonly Accent[] = [
   { id: "lime", name: "Лайм", color: "#a3e635", unlock: { level: 10 } },
   { id: "ice", name: "Лёд", color: "#7dd3fc", unlock: { achievement: "days_7" } },
   { id: "amber", name: "Янтарь", color: "#f59e0b", unlock: { level: 40 } },
-  // За «Калькулятор», а не за КТ: контрольные точки видит только группа, остальным цвет был бы закрыт навсегда
   { id: "emerald", name: "Изумруд", color: "#10b981", unlock: { achievement: "quest_calc" } },
   { id: "magenta", name: "Маджента", color: "#e879f9", unlock: { level: 100 } },
   { id: "gold", name: "Золото", color: "#fbbf24", unlock: { level: 250 } },
@@ -43,7 +42,7 @@ export const BANNERS: readonly Banner[] = [
   { id: "matrix", name: "Байт-поток", unlock: { achievement: "builder_20" } },
 ];
 
-/** Свой баннер: картинка из хранилища Supabase */
+/** Свой баннер: картинка из Yandex Object Storage */
 export const CUSTOM_BANNER = "custom";
 
 export const DEFAULT_LOOK = { accent: "crimson", frame: "neon", banner: "grid" } as const;

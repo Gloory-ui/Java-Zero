@@ -36,11 +36,11 @@ type Data = {
   hard: HardStageRow[];
 };
 
-/** Без миграции статистики PostgREST не находит функцию: объясняем, что сделать */
+/** Без схемы статистики база не находит функцию: объясняем, что сделать */
 function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  if (/could not find the function|schema cache/i.test(message)) {
-    return "Статистика ещё не подключена: выполните в Supabase → SQL Editor миграцию supabase/migrations/20261001140000_admin_stats.sql.";
+  if (/could not find the function|schema cache|does not exist|42883/i.test(message)) {
+    return "Статистика ещё не подключена: выполните в PostgreSQL схему db/schema.sql.";
   }
   return message || "Не удалось загрузить статистику.";
 }

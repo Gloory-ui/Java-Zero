@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabaseConfig } from "@/lib/supabase/config";
-import type { RarityRow } from "@/lib/supabase/database";
+import type { RarityRow } from "@/lib/db/types";
 
 /** id достижения → у скольких процентов студентов оно есть */
 export type RarityMap = Record<string, number>;
@@ -12,23 +11,14 @@ let cache: { at: number; data: RarityMap } | null = null;
 let pending: Promise<RarityMap | null> | null = null;
 
 /**
- * Редкость считает SQL-функция achievement_rarity(): она отдаёт только агрегаты, без чужих строк.
- * Запрос идёт прямо в REST Supabase, чтобы гостю не грузить библиотеку supabase-js. Кэш — час.
+ * Редкость считает серверная функция achievement_rarity(): она отдаёт только агрегаты, без чужих строк.
+ * Кэш в памяти — час.
  */
 export async function loadRarity(): Promise<RarityMap | null> {
-  if (!supabaseConfig) return null;
   if (cache && Date.now() - cache.at < TTL_MS) return cache.data;
   pending ??= (async () => {
     try {
-      const res = await fetch(`${supabaseConfig.url}/rest/v1/rpc/achievement_rarity`, {
-        method: "POST",
-        headers: {
-          apikey: supabaseConfig.key,
-          Authorization: `Bearer ${supabaseConfig.key}`,
-          "Content-Type": "application/json",
-        },
-        body: "{}",
-      });
+      const res = await fetch("/api/rarity");
       if (!res.ok) return null;
       const rows = (await res.json()) as RarityRow[];
       const data: RarityMap = {};

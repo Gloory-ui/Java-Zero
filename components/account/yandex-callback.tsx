@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { safeNext } from "@/lib/account/handle";
-import { loadSupabase, startAccount } from "@/lib/account/session";
+import { startAccount } from "@/lib/account/session";
+import { setStoredSession } from "@/lib/auth/client";
 
 /**
  * Возврат после входа через Яндекс. Сервер кладёт сессию во фрагмент адреса: берём её, сразу стираем фрагмент
@@ -28,14 +29,14 @@ export function YandexCallback() {
       return;
     }
     let cancelled = false;
-    loadSupabase()
-      .then((supabase) => supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }))
-      .then(({ error: sessionError }) => {
-        if (sessionError) throw sessionError;
-        return startAccount({ force: true });
+    setStoredSession({ access_token: accessToken, refresh_token: refreshToken });
+    startAccount({ force: true })
+      .then(() => {
+        if (!cancelled) router.replace(safeNext(hash.get("next")));
       })
-      .then(() => !cancelled && router.replace(safeNext(hash.get("next"))))
-      .catch(() => !cancelled && setError("Не удалось войти через Яндекс. Попробуй ещё раз."));
+      .catch(() => {
+        if (!cancelled) setError("Не удалось войти через Яндекс. Попробуй ещё раз.");
+      });
     return () => {
       cancelled = true;
     };

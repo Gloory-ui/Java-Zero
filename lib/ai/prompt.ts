@@ -54,9 +54,17 @@ export function userTurn(req: MentorRequest, stage: StageBrief): string {
   return parts.join("\n\n");
 }
 
-export type ModelContent = { role: "user" | "model"; parts: { text: string }[] };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export function buildContents(req: MentorRequest, stage: StageBrief): ModelContent[] {
-  const history = req.history.map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
-  return [...history, { role: "user", parts: [{ text: userTurn(req, stage) }] }];
+/** Сообщения для Yandex AI Studio Chat Completions: инструкция, история и текущий вопрос. */
+export function buildMessages(req: MentorRequest, stage: StageBrief): ChatMessage[] {
+  const history: ChatMessage[] = req.history.map((m) => ({
+    role: m.role === "model" ? "assistant" : "user",
+    content: m.text,
+  }));
+  return [
+    { role: "system", content: systemInstruction(req.persona) },
+    ...history,
+    { role: "user", content: userTurn(req, stage) },
+  ];
 }

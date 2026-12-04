@@ -20,7 +20,7 @@ const seedProgress = (page: Page) =>
     ),
   );
 
-/** Без переменных Supabase сборка показывает сообщение вместо данных: тогда проверять нечего */
+/** Без переменных PostgreSQL сборка показывает сообщение вместо данных. */
 async function accountsDisabled(page: Page, ready: ReturnType<Page["getByText"]>) {
   const disabled = page.getByText("Аккаунты на этой версии сайта не подключены.");
   await expect(disabled.or(ready)).toBeVisible();
@@ -77,14 +77,14 @@ const PUBLIC = {
   handle: "java_hero",
   display_name: "Аня Кодова",
   avatar_url: null,
-  bio: "Готовлюсь к КТ 2",
+  bio: "Учу Java с нуля",
   accent: "cyan",
   frame: "pulse",
   banner: "aurora",
   // Ссылка с кавычкой не должна попасть в CSS
   banner_url: 'https://evil.example/x.png") ; background: url("https://evil',
-  title: "ГРОЗА СЕССИИ",
-  showcase: ["quest_kt1", "first_var"],
+  title: "УКРОТИТЕЛЬ СТЕКА",
+  showcase: ["quest_calc", "first_var"],
   is_public: true,
   xp_total: 1335,
   stages_passed: 14,
@@ -92,20 +92,20 @@ const PUBLIC = {
   best_streak: 9,
   created_at: "2026-09-01T10:00:00Z",
   achievements: [
-    { id: "quest_kt1", at: "2026-09-20T10:00:00Z" },
+    { id: "quest_calc", at: "2026-09-20T10:00:00Z" },
     { id: "first_var", at: "2026-09-02T10:00:00Z" },
   ],
 };
 
-test("публичный профиль: данные из Supabase, небезопасная ссылка на баннер отброшена", async ({ page }) => {
-  await page.route("**/rest/v1/rpc/get_public_profile", (route) => route.fulfill({ json: PUBLIC }));
+test("публичный профиль: данные из PostgreSQL API, небезопасная ссылка на баннер отброшена", async ({ page }) => {
+  await page.route("**/api/profile/java_hero", (route) => route.fulfill({ json: PUBLIC }));
   await page.goto("/u/java_hero");
   const name = page.getByRole("heading", { level: 1, name: "Аня Кодова" });
   if (await accountsDisabled(page, name)) return;
 
   await expect(page.getByText("@java_hero")).toBeVisible();
-  await expect(page.getByText("ГРОЗА СЕССИИ").first()).toBeVisible();
-  await expect(page.getByText("Готовлюсь к КТ 2")).toBeVisible();
+  await expect(page.getByText("УКРОТИТЕЛЬ СТЕКА").first()).toBeVisible();
+  await expect(page.getByText("Учу Java с нуля")).toBeVisible();
   await expect(page.getByText("С сентября 2026")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Витрина" })).toBeVisible();
   const css = await page.evaluate(() => document.querySelector(".banner")?.getAttribute("style") ?? "");
@@ -123,7 +123,7 @@ test("публичный профиль: скрытый — имя и урове
     best_streak: null,
     achievements: [],
   };
-  await page.route("**/rest/v1/rpc/get_public_profile", (route) => route.fulfill({ json: hidden }));
+  await page.route("**/api/profile/java_hero", (route) => route.fulfill({ json: hidden }));
   await page.goto("/u/java_hero");
   const name = page.getByRole("heading", { level: 1, name: "Аня Кодова" });
   if (await accountsDisabled(page, name)) return;
@@ -135,7 +135,7 @@ test("публичный профиль: скрытый — имя и урове
 });
 
 test("публичный профиль: несуществующий ник — понятное сообщение, неверный ник — 404", async ({ page, request }) => {
-  await page.route("**/rest/v1/rpc/get_public_profile", (route) => route.fulfill({ json: null }));
+  await page.route("**/api/profile/nobody_here", (route) => route.fulfill({ json: null }));
   await page.goto("/u/nobody_here");
   const missing = page.getByRole("heading", { name: "Профиль не найден" });
   if (!(await accountsDisabled(page, missing))) await expect(missing).toBeVisible();
@@ -148,8 +148,8 @@ test("таблица лидеров: неделя и всё время, трой
   await page.addInitScript(() =>
     localStorage.setItem("java-zero-profile", JSON.stringify({ state: { handle: "me_here" }, version: 1 })),
   );
-  await page.route("**/rest/v1/rpc/leaderboard", async (route) => {
-    const { p_period } = route.request().postDataJSON() as { p_period: string };
+  await page.route("**/api/leaderboard?period=*", async (route) => {
+    const period = new URL(route.request().url()).searchParams.get("period");
     const row = (handle: string, xp: number, isPublic = true) => ({
       handle,
       is_public: isPublic,
@@ -163,7 +163,7 @@ test("таблица лидеров: неделя и всё время, трой
     });
     await route.fulfill({
       json:
-        p_period === "week"
+        period === "week"
           ? [row("fast_one", 400), row("me_here", 250), row("quiet_one", 120, false)]
           : [row("old_guard", 9000)],
     });
@@ -183,7 +183,7 @@ test("таблица лидеров: неделя и всё время, трой
   await expect(page.getByRole("link", { name: /@fast_one/ })).toHaveCount(0);
 });
 
-test("превью ссылки на профиль: картинка есть даже у скрытого профиля и без Supabase", async ({ request }) => {
+test("превью ссылки на профиль: картинка есть даже у скрытого профиля и без БД", async ({ request }) => {
   const res = await request.get("/u/nobody_here/opengraph-image");
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/png");

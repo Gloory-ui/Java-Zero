@@ -21,7 +21,6 @@ type StageText = {
 type QuestText = {
   id: string;
   num: string;
-  track: "course" | "group";
   title: string;
   subtitle: string;
   stages: StageText[];
@@ -276,7 +275,6 @@ export function AdminQuests() {
             {quests.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.num} · {q.title}
-                {q.track === "group" ? " (Группа)" : ""}
                 {editedCount.get(q.id) ? ` — правок: ${editedCount.get(q.id)}` : ""}
               </option>
             ))}

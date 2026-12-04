@@ -2,7 +2,7 @@ import type { QuestOutline } from "@/lib/content/outline";
 import type { IconName } from "@/lib/icons";
 import type { RunResult } from "@/lib/java/judge";
 import { stripJavaComments } from "@/lib/java/judge";
-import { coursePath, isQuestCompleted, isStagePassed } from "@/lib/progress/selectors";
+import { isQuestCompleted, isStagePassed } from "@/lib/progress/selectors";
 import type { ProgressData, StageProgress } from "@/lib/progress/types";
 import { CHEST_ID, dailyQuestsDone } from "./daily";
 import type { Verdict } from "./duel";
@@ -20,7 +20,7 @@ export const RARITY_LABEL: Record<Rarity, string> = {
 };
 export const RARITY_ORDER: readonly Rarity[] = ["legendary", "epic", "rare", "common"];
 
-export type AchievementGroup = "course" | "mastery" | "exam" | "streak" | "daily" | "secret" | "group";
+export type AchievementGroup = "course" | "mastery" | "exam" | "streak" | "daily" | "secret";
 
 export const GROUP_LABEL: Record<AchievementGroup, string> = {
   course: "Курс",
@@ -29,10 +29,9 @@ export const GROUP_LABEL: Record<AchievementGroup, string> = {
   streak: "Серии",
   daily: "Квесты дня",
   secret: "Тайные знаки",
-  group: "Группа",
 };
 
-/** Событие, после которого проверяются достижения. Без события — проверка по накопленному прогрессу */
+/** Событие, после которого проверяются достижения. Без события — проверка по накопному прогрессу */
 export type GameEvent =
   | { type: "pass"; key: string; before: StageProgress; at: number; source?: string }
   | { type: "run"; source: string; stdin: string; run: RunResult }
@@ -51,9 +50,6 @@ export type Facts = {
   dailyDone: number;
   /** Общий уровень студента */
   level: number;
-  /** Задания КТ (квесты раздела «Группа»): сдано и всего */
-  groupPassed: number;
-  groupTotal: number;
 };
 
 export type Achievement = {
@@ -571,14 +567,6 @@ const STATIC: readonly Achievement[] = [
   }),
 ];
 
-/**
- * Квест раздела «Группа» (контрольные точки). В курсе с полем track — по нему, в старом курсе — по id вида kt1.
- * Тип совместим с обеими версиями QuestOutline.
- */
-export function isGroupQuest(q: Pick<QuestOutline, "id"> & { track?: string }): boolean {
-  return q.track !== undefined ? q.track === "group" : /^kt\d+$/.test(q.id);
-}
-
 const questStages = (f: Facts, q: QuestOutline) => q.stages.map((s) => f.progress.stages[`${q.id}/${s.id}`]);
 const cleanQuest = (f: Facts, q: QuestOutline) =>
   q.stages.length > 0 && questStages(f, q).every((st) => st?.passedAt !== undefined && !st.fails);
@@ -586,114 +574,31 @@ const soloQuest = (f: Facts, q: QuestOutline) =>
   q.stages.length > 0 &&
   questStages(f, q).every((st) => st?.passedAt !== undefined && !st.hintUsed && !st.cheatUsed && !st.solutionViewed);
 
-/** Мастерство по каждому квесту общего курса: растёт вместе с курсом, новые квесты получают свои знаки сами */
+/** Мастерство по каждому квесту курса: растёт вместе с курсом, новые квесты получают свои знаки сами */
 function questMastery(course: QuestOutline[]): Achievement[] {
-  return course
-    .filter((q) => !isGroupQuest(q))
-    .flatMap((q) => [
-      make({
-        id: `clean_${q.id}`,
-        group: "mastery",
-        icon: q.rank.icon,
-        title: `Чистый проход: ${q.title}`,
-        desc: `Сдай все этапы квеста «${q.title}» с первой проверки.`,
-        rarity: "epic",
-        test: (f) => cleanQuest(f, q),
-      }),
-      make({
-        id: `nohint_${q.id}`,
-        group: "mastery",
-        icon: q.rank.icon,
-        title: `Своим умом: ${q.title}`,
-        desc: `Сдай все этапы квеста «${q.title}» без подсказок, шпор и эталонного решения.`,
-        rarity: "rare",
-        test: (f) => soloQuest(f, q),
-      }),
-    ]);
-}
-
-const SPRINT_MS = 3 * 24 * 60 * 60 * 1000;
-
-/** Вехи раздела «Группа»: попадают в каталог, только если в курсе есть квесты группы */
-const GROUP_STATIC: readonly Achievement[] = [
-  make({
-    id: "grp_first",
-    group: "group",
-    icon: "pencil",
-    title: "Первое задание КТ",
-    desc: "Сдай первое задание контрольной точки.",
-    rarity: "common",
-    test: (f) => f.groupPassed >= 1,
-  }),
-  ...series(
-    "grp_tasks",
-    "Зачётка",
-    "group",
-    "file-badge",
-    (n) => `Сдай ${n} заданий контрольных точек.`,
-    (f) => f.groupPassed,
-    [
-      [5, "common"],
-      [15, "rare"],
-      [30, "epic"],
-      [50, "legendary"],
-    ],
-  ),
-  make({
-    id: "grp_all",
-    group: "group",
-    icon: "graduation-cap",
-    title: "Сессия закрыта",
-    desc: "Сдай все задания всех контрольных точек раздела «Группа».",
-    rarity: "legendary",
-    count: (f) => f.groupPassed,
-    test: (f) => f.groupTotal > 0 && f.groupPassed >= f.groupTotal,
-  }),
-];
-
-/** Знаки по каждой КТ: чистая сдача, без шпаргалок и спринт за три дня */
-function groupAchievements(course: QuestOutline[]): Achievement[] {
-  const kts = course.filter((q) => isGroupQuest(q));
-  if (kts.length === 0) return [];
-  const perKt = kts.flatMap((q) => [
+  return course.flatMap((q) => [
     make({
-      id: `grp_clean_${q.id}`,
-      group: "group",
+      id: `clean_${q.id}`,
+      group: "mastery",
       icon: q.rank.icon,
-      title: `Чистая КТ: ${q.title}`,
-      desc: `Сдай все задания «${q.title}» с первой проверки.`,
+      title: `Чистый проход: ${q.title}`,
+      desc: `Сдай все этапы квеста «${q.title}» с первой проверки.`,
       rarity: "epic",
       test: (f) => cleanQuest(f, q),
     }),
     make({
-      id: `grp_nohint_${q.id}`,
-      group: "group",
+      id: `nohint_${q.id}`,
+      group: "mastery",
       icon: q.rank.icon,
-      title: `Без шпаргалок: ${q.title}`,
-      desc: `Сдай все задания «${q.title}» без подсказок, шпор и эталонного решения.`,
+      title: `Своим умом: ${q.title}`,
+      desc: `Сдай все этапы квеста «${q.title}» без подсказок, шпор и эталонного решения.`,
       rarity: "rare",
       test: (f) => soloQuest(f, q),
     }),
-    make({
-      id: `grp_sprint_${q.id}`,
-      group: "group",
-      icon: q.rank.icon,
-      title: `Спринт: ${q.title}`,
-      desc: `Сдай все задания «${q.title}» за три дня с начала первого.`,
-      rarity: "common",
-      test: (f) => {
-        const st = questStages(f, q);
-        if (q.stages.length === 0 || st.some((x) => x?.passedAt === undefined)) return false;
-        const start = Math.min(...st.map((x) => x?.startedAt ?? x?.passedAt ?? 0));
-        const end = Math.max(...st.map((x) => x?.passedAt ?? 0));
-        return end - start <= SPRINT_MS;
-      },
-    }),
   ]);
-  return [...perKt, ...GROUP_STATIC];
 }
 
-/** Достижения за квесты: дают титул из quest.yaml. КТ — эпические, остальные квесты — редкие */
+/** Достижения за квесты: дают титул из quest.yaml */
 function questAchievements(course: QuestOutline[]): Achievement[] {
   const perQuest = course.map((q) =>
     make({
@@ -702,13 +607,11 @@ function questAchievements(course: QuestOutline[]): Achievement[] {
       icon: q.rank.icon,
       title: `${q.title}: пройдено`,
       desc: `Сдай все этапы квеста «${q.title}». Титул: ${q.rank.title}.`,
-      rarity: /^kt\d+$/.test(q.id) ? "epic" : "rare",
+      rarity: "rare",
       titleReward: q.rank.title,
       test: (f) => isQuestCompleted(f.progress, q),
     }),
   );
-  // Выпускник — за общий курс «Java с нуля»: КТ проходят только одногруппники, остальным ачивка была бы недоступна
-  const main = coursePath(course);
   const graduate = make({
     id: "graduate",
     group: "course",
@@ -717,9 +620,9 @@ function questAchievements(course: QuestOutline[]): Achievement[] {
     desc: "Сдай все этапы курса «Java с нуля».",
     rarity: "legendary",
     titleReward: "ВЫПУСКНИК JAVA-ZERO",
-    goal: main.reduce((n, q) => n + q.stages.length, 0),
-    count: (f) => main.reduce((n, q) => n + q.stages.filter((s) => isStagePassed(f.progress, q.id, s.id)).length, 0),
-    test: (f) => main.every((q) => isQuestCompleted(f.progress, q)),
+    goal: course.reduce((n, q) => n + q.stages.length, 0),
+    count: (f) => course.reduce((n, q) => n + q.stages.filter((s) => isStagePassed(f.progress, q.id, s.id)).length, 0),
+    test: (f) => course.every((q) => isQuestCompleted(f.progress, q)),
   });
   return [...perQuest, graduate];
 }
@@ -730,7 +633,7 @@ const catalogs = new WeakMap<QuestOutline[], Achievement[]>();
 export function achievementCatalog(course: QuestOutline[]): Achievement[] {
   let catalog = catalogs.get(course);
   if (!catalog) {
-    catalog = [...questAchievements(course), ...questMastery(course), ...STATIC, ...groupAchievements(course)];
+    catalog = [...questAchievements(course), ...questMastery(course), ...STATIC];
     catalogs.set(course, catalog);
   }
   return catalog;
@@ -740,14 +643,23 @@ export function findAchievement(course: QuestOutline[], id: string): Achievement
   return achievementCatalog(course).find((a) => a.id === id);
 }
 
+/** Прошлые достижения удалённого раздела «Группа»: каталог их больше не выдаёт, но XP у получивших раньше сохраняется */
+const LEGACY_GROUP_XP: Record<string, number> = {
+  grp_first: RARITY_XP.common,
+  grp_tasks_5: RARITY_XP.common,
+  grp_tasks_15: RARITY_XP.rare,
+  grp_tasks_30: RARITY_XP.epic,
+  grp_tasks_50: RARITY_XP.legendary,
+  grp_all: RARITY_XP.legendary,
+};
+
 /**
  * Опыт достижения по одному id, без курса: нужен синхронизации и подсчёту опыта.
- * Достижения квестов строятся из курса, но их редкость видна по id: КТ — эпические, остальные — редкие.
  */
 export function achievementXp(id: string): number {
-  const known = STATIC.find((a) => a.id === id) ?? GROUP_STATIC.find((a) => a.id === id);
+  const known = STATIC.find((a) => a.id === id);
   if (known) return known.xp;
-  // Знаки по квестам и КТ: редкость видна по префиксу id
+  if (id in LEGACY_GROUP_XP) return LEGACY_GROUP_XP[id];
   if (id.startsWith("grp_clean_")) return RARITY_XP.epic;
   if (id.startsWith("grp_nohint_")) return RARITY_XP.rare;
   if (id.startsWith("grp_sprint_")) return RARITY_XP.common;
@@ -763,17 +675,12 @@ export function facts(progress: ProgressData, course: QuestOutline[]): Facts {
   let firstTry = 0;
   let noHint = 0;
   let totalStages = 0;
-  let groupPassed = 0;
-  let groupTotal = 0;
   for (const q of course) {
-    const group = isGroupQuest(q);
     for (const s of q.stages) {
       totalStages++;
-      if (group) groupTotal++;
       if (!isStagePassed(progress, q.id, s.id)) continue;
       const st = progress.stages[`${q.id}/${s.id}`];
       passed++;
-      if (group) groupPassed++;
       if (!st.fails) firstTry++;
       if (!st.hintUsed) noHint++;
     }
@@ -788,8 +695,6 @@ export function facts(progress: ProgressData, course: QuestOutline[]): Facts {
     bestStreak: streakInfo(activeDays(progress)).best,
     dailyDone: dailyQuestsDone(progress),
     level: levelInfo(totalXp(progress)).level,
-    groupPassed,
-    groupTotal,
   };
 }
 

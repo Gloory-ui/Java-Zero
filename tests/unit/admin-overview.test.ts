@@ -41,7 +41,7 @@ describe("воронка «Обзора»", () => {
     const funnel = buildFunnel(COURSE, [
       row("basics", "memory-boxes", { reached: 3, passed: 1, stuck: 1, here_now: 2 }),
       row("basics", "program-structure", { reached: 4, passed: 4, here_now: 1 }),
-      row("kt1", "guess-number", { reached: 9 }),
+      row("removed", "old-stage", { reached: 9 }),
     ]);
     expect(funnel.map((q) => q.id)).toEqual(["basics", "loops_prep"]);
     expect(funnel[0].stages.map((s) => [s.id, s.reached, s.passed])).toEqual([
@@ -66,9 +66,9 @@ describe("воронка «Обзора»", () => {
 });
 
 describe("подписи и числа «Обзора»", () => {
-  it("этап курса — по названию, этап группы — «КТ N» и id, его названия в коде страницы нет", () => {
+  it("этап курса — по названию, старый или удалённый этап — понятная запасная подпись", () => {
     expect(stageLabel(COURSE, "basics", "memory-boxes")).toEqual({ quest: "Фундамент Java", stage: "Коробки памяти" });
-    expect(stageLabel(COURSE, "kt2", "matrix-sum")).toEqual({ quest: "КТ 2", stage: "matrix-sum" });
+    expect(stageLabel(COURSE, "removed", "old-stage")).toEqual({ quest: "removed", stage: "old-stage" });
     expect(stageLabel(COURSE, "basics", "old-stage")).toEqual({ quest: "Фундамент Java", stage: "old-stage" });
   });
 

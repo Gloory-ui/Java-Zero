@@ -1,14 +1,25 @@
 "use client";
 
-import type { Session, User } from "@supabase/supabase-js";
-import { profileFromRow, profileOnSignIn, profileToPatch } from "@/lib/profile/row";
-import { type ProfileData, profileData, useProfile } from "@/lib/profile/store";
+import {
+  authFetch,
+  type ClientSession,
+  type ClientUser,
+  getStoredSession,
+  getValidAccessToken,
+  hasStoredSession,
+  parseJwtPayload,
+  subscribeAuthChange,
+} from "@/lib/auth/client";
+import type { AchievementRow, DailyQuestRow, ProfileRow, StageProgressRow } from "@/lib/db/types";
+import { type ProfileLookPatch, profileFromRow, profileOnSignIn, profileToPatch } from "@/lib/profile/row";
+import { EMPTY_PROFILE, type ProfileData, profileData, useProfile } from "@/lib/profile/store";
 import {
   achievementToRow,
   dailyToRow,
   diffProgress,
   isSyncableDailyKey,
   isSyncableKey,
+  type ProfilePatch,
   profilePatch,
   progressFromRows,
   progressOnSignIn,
@@ -16,37 +27,62 @@ import {
 } from "@/lib/progress/merge";
 import { useProgress } from "@/lib/progress/store";
 import type { ProgressData } from "@/lib/progress/types";
-import type { Supabase } from "@/lib/supabase/client";
-import { AUTH_STORAGE_KEY, accountsEnabled } from "@/lib/supabase/config";
+import { fetchAuthMethods } from "./actions";
 import { describeSyncError, retryDelay } from "./errors";
 import { type AccountUser, useAccount } from "./store";
 
 const PUSH_DELAY_MS = 1500;
 
-let supabasePromise: Promise<Supabase> | null = null;
+type SyncGetResponse = {
+  user: ClientUser | null;
+  profile: ProfileRow | null;
+  stages: StageProgressRow[];
+  achievements: AchievementRow[];
+  dailyDone: DailyQuestRow[];
+};
 
-/** Библиотека Supabase грузится отдельным чанком и только если аккаунты включены. */
-export function loadSupabase(): Promise<Supabase> {
-  supabasePromise ??= import("@/lib/supabase/client").then(({ getSupabase }) => {
-    const client = getSupabase();
-    if (!client) throw new Error("Supabase не настроен");
-    return client;
-  });
-  return supabasePromise;
-}
+type SyncPayload = {
+  profilePatch?: ProfilePatch;
+  profileLook?: ProfileLookPatch;
+  stages?: Omit<StageProgressRow, "updated_at">[];
+  removedStages?: { quest_id: string; stage_id: string }[];
+  achievements?: AchievementRow[];
+  dailyQuests?: DailyQuestRow[];
+};
 
-function toUser(user: User): AccountUser {
-  const meta = user.user_metadata ?? {};
+function toUser(user: {
+  id: string;
+  email?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+  createdAt?: string | null;
+}): AccountUser {
   return {
     id: user.id,
     email: user.email ?? null,
-    name: meta.full_name ?? meta.name ?? meta.user_name ?? user.email?.split("@")[0] ?? null,
-    // GitHub кладёт ссылку в avatar_url, Google — в avatar_url и picture
-    avatar:
-      [meta.avatar_url, meta.picture].find((v): v is string => typeof v === "string" && v.startsWith("https://")) ??
-      null,
-    createdAt: user.created_at ?? null,
+    name: user.name ?? user.email?.split("@")[0] ?? null,
+    avatar: user.avatar?.startsWith("https://") ? user.avatar : null,
+    createdAt: user.createdAt ?? null,
   };
+}
+
+function userFromSession(token: string, session: ClientSession | null): AccountUser | null {
+  if (session?.user?.id) return toUser(session.user);
+  const payload = parseJwtPayload(token) as {
+    sub?: unknown;
+    email?: unknown;
+    name?: unknown;
+    avatar?: unknown;
+    createdAt?: unknown;
+  } | null;
+  if (typeof payload?.sub !== "string" || !payload.sub) return null;
+  return toUser({
+    id: payload.sub,
+    email: typeof payload.email === "string" ? payload.email : null,
+    name: typeof payload.name === "string" ? payload.name : null,
+    avatar: typeof payload.avatar === "string" ? payload.avatar : null,
+    createdAt: typeof payload.createdAt === "string" ? payload.createdAt : null,
+  });
 }
 
 function snapshot(): ProgressData {
@@ -73,9 +109,22 @@ async function ensureHydrated() {
 
 const sameProfile = (a: ProfileData, b: ProfileData) => JSON.stringify(a) === JSON.stringify(b);
 
-async function pushProfile(supabase: Supabase, uid: string, p: ProfileData) {
-  const { error } = await supabase.from("profiles").update(profileToPatch(uid, p)).eq("id", uid);
-  if (error) throw error;
+async function parseError(res: Response): Promise<{ status: number; code?: string; message: string }> {
+  const body = (await res.json().catch(() => null)) as { error?: string; message?: string; code?: string } | null;
+  return {
+    status: res.status,
+    code: body?.code,
+    message: body?.error ?? body?.message ?? `Сервер ответил ${res.status}`,
+  };
+}
+
+async function pushSync(payload: SyncPayload) {
+  const res = await authFetch("/api/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res);
 }
 
 // ——— Синхронизация ———
@@ -93,7 +142,13 @@ function failed(error: unknown) {
   useAccount.setState({ sync: "error", error: describeSyncError(error) });
 }
 
-async function upload(supabase: Supabase, uid: string, prev: ProgressData | null, next: ProgressData, byValue = false) {
+function buildSyncPayload(
+  uid: string,
+  prev: ProgressData | null,
+  next: ProgressData,
+  byValue = false,
+  profile?: ProfileData,
+): SyncPayload {
   const diff = diffProgress(prev, next);
   let stageKeys = diff.stageKeys.filter(isSyncableKey);
   if (byValue && prev) {
@@ -107,29 +162,25 @@ async function upload(supabase: Supabase, uid: string, prev: ProgressData | null
     });
   }
 
-  const jobs: PromiseLike<{ error: unknown }>[] = [];
-  if (diff.profileChanged) jobs.push(supabase.from("profiles").upsert(profilePatch(uid, next)));
-  if (stageKeys.length > 0) {
-    const rows = stageKeys.map((key) => stageToRow(uid, key, next.stages[key]));
-    jobs.push(supabase.from("stage_progress").upsert(rows));
-  }
+  const payload: SyncPayload = {};
+  if (diff.profileChanged) payload.profilePatch = profilePatch(uid, next);
+  if (stageKeys.length > 0) payload.stages = stageKeys.map((key) => stageToRow(uid, key, next.stages[key]));
   if (diff.achievementIds.length > 0) {
-    const rows = diff.achievementIds.map((id) => achievementToRow(uid, id, next.achievements[id]));
-    jobs.push(supabase.from("achievements").upsert(rows, { ignoreDuplicates: true }));
+    payload.achievements = diff.achievementIds.map((id) => achievementToRow(uid, id, next.achievements[id]));
   }
   const dailyKeys = diff.dailyKeys.filter(isSyncableDailyKey);
   if (dailyKeys.length > 0) {
-    const rows = dailyKeys.map((key) => dailyToRow(uid, key, next.dailyDone[key]));
-    jobs.push(supabase.from("daily_quests").upsert(rows, { ignoreDuplicates: true }));
+    payload.dailyQuests = dailyKeys.map((key) => dailyToRow(uid, key, next.dailyDone[key]));
   }
-  for (const key of diff.removedStageKeys.filter(isSyncableKey)) {
-    const [questId, stageId] = key.split("/");
-    jobs.push(supabase.from("stage_progress").delete().match({ user_id: uid, quest_id: questId, stage_id: stageId }));
+  const removedKeys = diff.removedStageKeys.filter(isSyncableKey);
+  if (removedKeys.length > 0) {
+    payload.removedStages = removedKeys.map((key) => {
+      const [quest_id, stage_id] = key.split("/");
+      return { quest_id, stage_id };
+    });
   }
-
-  const results = await Promise.all(jobs);
-  const failed = results.find((r) => r.error);
-  if (failed) throw failed.error;
+  if (profile) payload.profileLook = profileToPatch(uid, profile);
+  return payload;
 }
 
 async function flush() {
@@ -150,14 +201,14 @@ async function flush() {
 
   useAccount.setState({ sync: "syncing" });
   try {
-    const supabase = await loadSupabase();
-    if (!progressSame) await upload(supabase, uid, lastSynced, next);
-    if (!profileSame) await pushProfile(supabase, uid, profileNow);
+    const payload = buildSyncPayload(uid, lastSynced, next, false, profileSame ? undefined : profileNow);
+    if (Object.keys(payload).length > 0) await pushSync(payload);
     if (userId !== uid) return;
     lastSynced = next;
     lastProfile = profileNow;
     useAccount.setState({ sync: "synced", syncedAt: Date.now(), error: undefined });
   } catch (error) {
+    if (userId !== uid) return;
     // lastSynced не двигаем: следующая попытка отправит всё, что не дошло
     failed(error);
     timer = setTimeout(() => void flush(), retryDelay(1));
@@ -195,37 +246,35 @@ function stopSync() {
 async function startSync(uid: string) {
   stopSync();
   userId = uid;
-  window.addEventListener("online", onOnline);
+  if (typeof window !== "undefined") window.addEventListener("online", onOnline);
   useAccount.setState({ sync: "syncing" });
   try {
-    const supabase = await loadSupabase();
+    const res = await authFetch("/api/sync");
+    if (!res.ok) throw await parseError(res);
+    const data = (await res.json()) as SyncGetResponse;
+    if (userId !== uid) return;
+    if (data.user?.id) useAccount.setState({ user: toUser(data.user) });
+
     await ensureHydrated();
-    const [profile, stages, achievements, daily] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
-      supabase.from("stage_progress").select("*").eq("user_id", uid),
-      supabase.from("achievements").select("*").eq("user_id", uid),
-      supabase.from("daily_quests").select("*").eq("user_id", uid),
-    ]);
-    const error = profile.error ?? stages.error ?? achievements.error ?? daily.error;
-    if (error) throw error;
     if (userId !== uid) return;
 
-    const remote = progressFromRows(profile.data, stages.data ?? [], achievements.data ?? [], daily.data ?? []);
+    const remote = progressFromRows(data.profile, data.stages ?? [], data.achievements ?? [], data.dailyDone ?? []);
     const store = useProgress.getState();
     const merged = progressOnSignIn(snapshot(), store.owner, remote, uid);
     store.replace(merged);
     store.setOwner(uid);
-    await upload(supabase, uid, remote, merged, true);
-    if (userId !== uid) return;
 
     // Профиль: настроенный в аккаунте главнее, оформление гостя переезжает в новый аккаунт
     const profileStore = useProfile.getState();
-    const mergedProfile = profileOnSignIn(profileData(profileStore), profileStore.owner, profile.data, uid);
+    const mergedProfile = profileOnSignIn(profileData(profileStore), profileStore.owner, data.profile, uid);
     profileStore.replace(mergedProfile, uid);
-    const cloudProfile = profile.data ? profileFromRow(profile.data) : null;
-    if (profile.data && (!cloudProfile || !sameProfile(cloudProfile, mergedProfile))) {
-      await pushProfile(supabase, uid, mergedProfile);
-    }
+    const cloudProfile = data.profile ? profileFromRow(data.profile) : null;
+    const profileNeedsPush = data.profile
+      ? !cloudProfile || !sameProfile(cloudProfile, mergedProfile)
+      : !sameProfile(EMPTY_PROFILE, mergedProfile);
+
+    const payload = buildSyncPayload(uid, remote, merged, true, profileNeedsPush ? mergedProfile : undefined);
+    if (Object.keys(payload).length > 0) await pushSync(payload);
     if (userId !== uid) return;
 
     lastSynced = merged;
@@ -236,7 +285,7 @@ async function startSync(uid: string) {
     };
     unsubscribe = useProgress.subscribe(schedule);
     unsubscribeProfile = useProfile.subscribe(schedule);
-    document.addEventListener("visibilitychange", onHide);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onHide);
     retryAttempt = 0;
     useAccount.setState({ sync: "synced", syncedAt: Date.now(), error: undefined });
   } catch (error) {
@@ -258,14 +307,13 @@ async function dropAccountProgress() {
   if (useProfile.getState().owner) useProfile.getState().clearAfterSignOut();
 }
 
-function applySession(session: Session | null) {
-  if (!session) {
+function applySession(user: AccountUser | null) {
+  if (!user) {
     stopSync();
     useAccount.setState({ status: "signed-out", user: null, sync: "idle", error: undefined });
     void dropAccountProgress();
     return;
   }
-  const user = toUser(session.user);
   const previous = useAccount.getState().user;
   useAccount.setState({ status: "signed-in", user });
   if (previous?.id !== user.id || userId !== user.id) {
@@ -274,41 +322,72 @@ function applySession(session: Session | null) {
   }
 }
 
-let started = false;
+let initialized = false;
+let subscribed = false;
+let authSeq = 0;
 
-function hasStoredSession(): boolean {
-  try {
-    return localStorage.getItem(AUTH_STORAGE_KEY) !== null;
-  } catch {
-    return true;
+async function syncAuthFromStorage() {
+  const seq = ++authSeq;
+  const token = await getValidAccessToken();
+  if (seq !== authSeq) return;
+  if (!token) {
+    applySession(null);
+    return;
   }
+  const user = userFromSession(token, getStoredSession());
+  if (!user) {
+    applySession(null);
+    return;
+  }
+  applySession(user);
+}
+
+function ensureAuthSubscription() {
+  if (subscribed) return;
+  subscribed = true;
+  subscribeAuthChange(() => {
+    if (!getStoredSession()) {
+      authSeq++;
+      applySession(null);
+      return;
+    }
+    void syncAuthFromStorage();
+  });
 }
 
 /**
- * Запускается один раз на вкладку из AccountProvider. Гостю библиотека Supabase (~270 КБ) не нужна: без сохранённой
- * сессии статус сразу «не вошёл», а клиент грузится только при входе (force из /auth/callback).
+ * Запускается один раз на вкладку из AccountProvider. Без сохранённой сессии проверяет только /api/auth/methods
+ * и сразу переводит статус в «не вошёл» (или «отключено» без БД). При входе вызывается с force: true.
  */
 export async function startAccount({ force = false }: { force?: boolean } = {}) {
-  if (started || !accountsEnabled) return;
+  if (!force && initialized) return;
+  initialized = true;
+
   if (!force && !hasStoredSession()) {
-    useAccount.setState({ status: "signed-out" });
-    void dropAccountProgress();
+    try {
+      const methods = await fetchAuthMethods();
+      if (hasStoredSession()) return;
+      if (!methods.enabled) {
+        useAccount.setState({ status: "disabled", user: null, sync: "idle", error: undefined });
+        return;
+      }
+    } catch {
+      if (hasStoredSession()) return;
+    }
+    ensureAuthSubscription();
+    applySession(null);
     return;
   }
-  started = true;
+
+  ensureAuthSubscription();
   try {
-    const supabase = await loadSupabase();
-    const { data } = await supabase.auth.getSession();
-    applySession(data.session);
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED") return;
-      // Вызовы Supabase внутри этого колбэка блокируют клиент: откладываем на следующий тик
-      setTimeout(() => applySession(session), 0);
-    });
+    await syncAuthFromStorage();
   } catch (error) {
-    useAccount.setState({ status: "signed-out", sync: "error", error: describeSyncError(error) });
+    useAccount.setState({ status: "signed-out", user: null, sync: "idle", error: describeSyncError(error) });
   }
 }
 
 /** Отправить несохранённое прямо сейчас (например, перед выходом). */
-export const flushSync = flush;
+export function flushSync() {
+  return flush();
+}

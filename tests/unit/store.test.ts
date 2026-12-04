@@ -34,8 +34,8 @@ describe("стор прогресса", () => {
   });
 
   it("replace не оставляет последний этап прошлого аккаунта", () => {
-    useProgress.getState().openStage("kt1/guess-number");
-    expect(useProgress.getState().lastStage).toBe("kt1/guess-number");
+    useProgress.getState().openStage("calc/switch-zero");
+    expect(useProgress.getState().lastStage).toBe("calc/switch-zero");
     useProgress.getState().replace({ ...EMPTY_PROGRESS });
     expect(useProgress.getState().lastStage).toBeUndefined();
   });

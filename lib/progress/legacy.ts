@@ -7,7 +7,6 @@ import { codeHash, MAX_ATTEMPTS_KEPT, PERSONAS, type Persona, type ProgressData,
 export const LEGACY_STAGES: Readonly<Record<string, readonly string[]>> = {
   basics: ["memory-boxes", "remainder"],
   loops_prep: ["for-anatomy", "break-continue", "accumulators", "nested-loops", "while-attempts", "prime-flag"],
-  kt1: ["multiplication-table", "skip-multiples", "even-and-triple", "even-odd-sums", "guess-number", "primes-to-n"],
   calc: ["splash", "switch-zero", "history-array", "factorial"],
 };
 

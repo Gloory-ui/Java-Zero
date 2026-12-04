@@ -10,7 +10,7 @@ function Face({ src, name, size, hex }: { src: string | null; name: string | nul
   const style = { width: size, height: size, clipPath: hex ? HEX_CLIP : undefined };
   if (src && broken !== src) {
     return (
-      // biome-ignore lint/performance/noImgElement: аватар из Supabase Storage, GitHub или Google — next/image потребовал бы список доменов
+      // biome-ignore lint/performance/noImgElement: аватар из хранилища, GitHub, Google или Яндекса — next/image потребовал бы список доменов
       <img
         src={src}
         alt=""

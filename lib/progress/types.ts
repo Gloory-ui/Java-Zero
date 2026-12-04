@@ -24,7 +24,6 @@ export type DailyMetric =
   | "pass"
   | "passFirstTry"
   | "passNoHint"
-  | "passKt"
   | "quizRight"
   | "run"
   | "runInput"
@@ -42,14 +41,8 @@ export type DailyState = {
   seen: string[];
 };
 
-/**
- * Счётчики для достижений с уровнями: защиты на 5, верные квизы, запуски, вопросы ментору.
- * group — старая отметка «участник группы» из браузера. Больше не читается: членство хранит сервер
- * (group_members), а миграция 20261001130000_group_access.sql перенесла туда всех, у кого она стояла.
- */
-export type GameStats = Partial<
-  Record<"duelExcellent" | "duelGood" | "quizRight" | "runs" | "mentor" | "group", number>
->;
+/** Счётчики для достижений с уровнями: защиты на 5, верные квизы, запуски, вопросы ментору. */
+export type GameStats = Partial<Record<"duelExcellent" | "duelGood" | "quizRight" | "runs" | "mentor", number>>;
 
 export type ProgressData = {
   stages: Record<string, StageProgress>;

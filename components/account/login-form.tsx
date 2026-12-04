@@ -28,14 +28,11 @@ import { cn } from "@/lib/cn";
 
 const RESEND_SECONDS = 60;
 
-/** Длина кода из письма: Supabase → Authentication → Email OTP Length (docs/auth.md) */
+/** Длина кода из письма */
 const CODE_LENGTH = 6;
 
 /** Верный код: зелёные карты успевают показаться, прежде чем страница сменится */
 const pauseOnSuccess = () => new Promise((resolve) => setTimeout(resolve, 450));
-
-/** Вход через Яндекс идёт через наш сервер; кнопка есть, только если на сборке задан ID приложения Яндекса */
-const YANDEX_ENABLED = Boolean(process.env.NEXT_PUBLIC_YANDEX_CLIENT_ID);
 
 /**
  * signin — вход по нику или почте; signup — регистрация; confirm — код подтверждения почты;
@@ -203,8 +200,16 @@ export function LoginForm() {
     if (status === "disabled") return;
     fetchAuthMethods()
       .then(setMethods)
-      // Не узнали — показываем всё, Supabase сам объяснит, если способ выключен
-      .catch(() => setMethods({ github: true, google: true, email: true }));
+      // Не узнали — показываем вход по почте, сервер сам объяснит, если способ выключен
+      .catch(() =>
+        setMethods({
+          enabled: true,
+          email: true,
+          yandex: Boolean(process.env.NEXT_PUBLIC_YANDEX_CLIENT_ID),
+          github: false,
+          google: false,
+        }),
+      );
   }, [status]);
 
   useEffect(() => {
@@ -230,7 +235,7 @@ export function LoginForm() {
     };
   }, [handle, mode]);
 
-  if (status === "disabled") {
+  if (status === "disabled" || (methods && !methods.enabled)) {
     return (
       <div className="flex flex-col gap-4">
         <h1 className="font-display text-2xl font-semibold">Вход</h1>
@@ -313,9 +318,19 @@ export function LoginForm() {
         router.replace(nextFromUrl());
       } catch (e) {
         // Почта не подтверждена: сразу шлём новый код и открываем его ввод
-        if (isEmailLogin(login) && /not confirmed/i.test(e instanceof Error ? e.message : String(e))) {
-          setEmail(login.trim());
-          await resendSignupCode(login.trim(), nextFromUrl());
+        const message = e instanceof Error ? e.message : String(e);
+        const codeFromError = e && typeof e === "object" && "code" in e ? (e as { code?: unknown }).code : undefined;
+        const emailFromError =
+          e && typeof e === "object" && "email" in e && typeof (e as { email?: unknown }).email === "string"
+            ? (e as { email: string }).email
+            : null;
+        const targetEmail = emailFromError ?? (isEmailLogin(login) ? login.trim() : null);
+        if (
+          targetEmail &&
+          (codeFromError === "email_not_confirmed" || /not confirmed|почта не подтверждена/i.test(message))
+        ) {
+          setEmail(targetEmail);
+          await resendSignupCode(targetEmail, nextFromUrl());
           setCooldown(RESEND_SECONDS);
           go("confirm");
           setNotice("Почта ещё не подтверждена. Мы отправили новый код.");
@@ -439,8 +454,9 @@ export function LoginForm() {
     );
   }
 
+  const yandexEnabled = methods.yandex || Boolean(process.env.NEXT_PUBLIC_YANDEX_CLIENT_ID);
   const busy = pending !== null || status === "loading";
-  const oauth = (methods.github || methods.google || YANDEX_ENABLED) && (mode === "signin" || mode === "signup");
+  const oauth = (methods.github || methods.google || yandexEnabled) && (mode === "signin" || mode === "signup");
 
   const codeField = (
     <CodeDeck
@@ -625,7 +641,7 @@ export function LoginForm() {
             <span className="h-px flex-1 bg-border" />
           </div>
           {/* Логотипы в ряд, как на макете: название — в подсказке и для экранного диктора */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex gap-2">
             {methods.github && (
               <Button
                 variant="secondary"
@@ -634,7 +650,7 @@ export function LoginForm() {
                 disabled={busy}
                 aria-label="Войти через GitHub"
                 title="GitHub"
-                className={cn(pending === "github" && "animate-pulse")}
+                className={cn("flex-1", pending === "github" && "animate-pulse")}
               >
                 <GitHubIcon />
               </Button>
@@ -647,19 +663,19 @@ export function LoginForm() {
                 disabled={busy}
                 aria-label="Войти через Google"
                 title="Google"
-                className={cn(pending === "google" && "animate-pulse")}
+                className={cn("flex-1", pending === "google" && "animate-pulse")}
               >
                 <GoogleIcon />
               </Button>
             )}
-            {YANDEX_ENABLED && (
+            {yandexEnabled && (
               <Button
                 variant="secondary"
                 size="lg"
                 disabled={busy}
                 aria-label="Войти через Яндекс"
                 title="Яндекс"
-                className={cn(pending === "yandex" && "animate-pulse")}
+                className={cn("flex-1", pending === "yandex" && "animate-pulse")}
                 onClick={() => {
                   setPending("yandex");
                   window.location.assign(`/api/auth/yandex?next=${encodeURIComponent(nextFromUrl())}`);
@@ -689,8 +705,8 @@ export function LoginForm() {
         </p>
       )}
 
-      {!methods.email && !methods.github && !methods.google && !YANDEX_ENABLED && (
-        <p className="text-muted">В проекте Supabase не включён ни один способ входа.</p>
+      {!methods.email && !methods.github && !methods.google && !yandexEnabled && (
+        <p className="text-muted">На сервере не включён ни один способ входа.</p>
       )}
     </div>
   );

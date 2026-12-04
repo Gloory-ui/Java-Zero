@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Pr
   };
 }
 
-/** Публичный профиль. Страница собирается по запросу, а данные грузятся в браузере из Supabase */
+/** Публичный профиль. Страница собирается по запросу, а данные грузятся в браузере через API */
 export default async function UserPage({ params }: PageProps<"/u/[handle]">) {
   const { handle } = await params;
   if (!HANDLE_RE.test(handle)) notFound();

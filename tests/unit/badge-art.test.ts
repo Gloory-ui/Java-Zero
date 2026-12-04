@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { badgeArt, groupRankArt, groupRankTier, rankArt, rankTier } from "@/components/game/badge-art";
+import { badgeArt, rankArt, rankTier } from "@/components/game/badge-art";
 import { loadCourse } from "@/lib/content/load";
 import { toOutline } from "@/lib/content/outline";
 import { achievementCatalog, roman } from "@/lib/game/achievements";
-import { GROUP_RANKS } from "@/lib/game/group";
 import { RANKS } from "@/lib/game/ranks";
 
 const catalog = achievementCatalog(toOutline(loadCourse()));
@@ -39,13 +38,6 @@ describe("значки", () => {
     expect(new Set(looks).size).toBe(RANKS.length);
     expect(new Set(RANKS.map((r, i) => rankArt(r, i).shape)).size).toBe(10);
     expect([0, 19, 20, 39, 40, 60, 80, 99].map(rankTier)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
-  });
-
-  it("у каждого из 20 званий группы свой рисунок: 5 гербов по 4 звания", () => {
-    const looks = GROUP_RANKS.map((r, i) => look(groupRankArt(r, i), r.icon, String(r.level)));
-    expect(new Set(looks).size).toBe(GROUP_RANKS.length);
-    expect(new Set(GROUP_RANKS.map((r, i) => groupRankArt(r, i).shape)).size).toBe(5);
-    expect([0, 3, 4, 19].map(groupRankTier)).toEqual([1, 1, 2, 5]);
   });
 
   it("эффекты по редкости: перелив у эпических и легендарных, глитч у легендарных и тайных", () => {

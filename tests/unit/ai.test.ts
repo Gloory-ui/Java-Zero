@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildContents, systemInstruction, userTurn } from "@/lib/ai/prompt";
+import { buildMessages, systemInstruction, userTurn } from "@/lib/ai/prompt";
 import { clientIp, RateLimiter } from "@/lib/ai/rate-limit";
 import { mentorRequestSchema } from "@/lib/ai/schema";
+import { getYandexAiConfig, parseYandexSseLine, parseYandexSseStream, yandexAiHeaders } from "@/lib/ai/yandex";
 
 const stage = { title: "Оператор остатка", questTitle: "Фундамент Java", task: "Выведи 7 % 2." };
 
@@ -35,9 +36,29 @@ describe("промпт ментора", () => {
   });
 
   it("история идёт перед новым вопросом", () => {
-    const contents = buildContents(request, stage);
-    expect(contents.map((c) => c.role)).toEqual(["user", "user"]);
-    expect(contents[0].parts[0].text).toBe("Привет");
+    const messages = buildMessages(request, stage);
+    expect(messages.map((message) => message.role)).toEqual(["system", "user", "user"]);
+    expect(messages[1].content).toBe("Привет");
+    expect(messages[2].content).toBe(userTurn(request, stage));
+  });
+
+  it("buildMessages собирает system, историю с model -> assistant и финальный вопрос", () => {
+    const withModelReply = mentorRequestSchema.parse({
+      ...request,
+      history: [
+        { role: "user", text: "Привет" },
+        { role: "model", text: "Здравствуй, проверь точку с запятой." },
+      ],
+    });
+    const messages = buildMessages(withModelReply, stage);
+    expect(messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(messages[0].content).toBe(systemInstruction(withModelReply.persona));
+    expect(messages[1]).toEqual({ role: "user", content: "Привет" });
+    expect(messages[2]).toEqual({ role: "assistant", content: "Здравствуй, проверь точку с запятой." });
+    expect(messages[3]).toEqual({ role: "user", content: userTurn(withModelReply, stage) });
+
+    const withoutHistory = buildMessages(mentorRequestSchema.parse({ ...request, history: [] }), stage);
+    expect(withoutHistory.map((m) => m.role)).toEqual(["system", "user"]);
   });
 
   it("схема отсекает чужие ключи этапов и слишком длинный код", () => {
@@ -66,5 +87,55 @@ describe("лимит запросов", () => {
   it("IP берётся из последнего звена X-Forwarded-For", () => {
     expect(clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }))).toBe("1.2.3.4");
     expect(clientIp(new Headers())).toBe("unknown");
+  });
+});
+
+describe("Yandex AI Studio", () => {
+  it("собирает URI YandexGPT только при наличии ключа и ID каталога", () => {
+    expect(getYandexAiConfig({})).toBeNull();
+    expect(getYandexAiConfig({ YANDEX_AI_API_KEY: "key" })).toBeNull();
+
+    expect(
+      getYandexAiConfig({
+        YANDEX_AI_API_KEY: " secret-key ",
+        YANDEX_FOLDER_ID: " b1g-test-folder ",
+      }),
+    ).toEqual({
+      apiKey: "secret-key",
+      folderId: "b1g-test-folder",
+      model: "gpt://b1g-test-folder/yandexgpt/latest",
+    });
+  });
+
+  it("передаёт API-ключ по серверной схеме Yandex Cloud", () => {
+    expect(yandexAiHeaders({ apiKey: "secret-key", folderId: "b1g-test-folder" })).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Api-Key secret-key",
+      "OpenAI-Project": "b1g-test-folder",
+    });
+  });
+
+  it("разбирает фрагмент, завершение и ошибку SSE", () => {
+    expect(parseYandexSseLine('data: {"choices":[{"delta":{"content":"Привет"}}]}')).toEqual({
+      text: "Привет",
+    });
+    expect(parseYandexSseLine("data: [DONE]")).toEqual({ done: true });
+    expect(() => parseYandexSseLine('data: {"error":{"message":"Нет доступа"}}')).toThrow("Нет доступа");
+  });
+
+  it("собирает SSE, даже когда JSON разделён между сетевыми фрагментами", async () => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"При'));
+        controller.enqueue(encoder.encode('вет"}}]}\n\ndata: {"choices":[{"delta":{"content":"!"}}]}\n\n'));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+      },
+    });
+
+    const chunks: string[] = [];
+    for await (const chunk of parseYandexSseStream(body)) chunks.push(chunk);
+    expect(chunks).toEqual(["Привет", "!"]);
   });
 });

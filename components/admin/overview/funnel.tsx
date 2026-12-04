@@ -45,7 +45,7 @@ export function Funnel({ funnel, idleDays }: { funnel: FunnelQuest[]; idleDays: 
         </h2>
         <p className="text-xs text-muted">
           Сколько учеников открыли каждый этап и сколько сдали. «Застряли» и «ушли после сдачи» — последний этап,
-          который ученик трогал, если он не заходил {idleDays} дней. Контрольные точки — во вкладке «Группа».
+          который ученик трогал, если он не заходил {idleDays} дней.
         </p>
       </div>
       <Legend

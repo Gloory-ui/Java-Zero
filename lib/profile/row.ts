@@ -1,4 +1,4 @@
-import type { ProfileRow } from "@/lib/supabase/database";
+import type { ProfileRow } from "@/lib/db/types";
 import { ACCENTS, BANNERS, CUSTOM_BANNER, DEFAULT_LOOK, FRAMES, HANDLE_RE, SHOWCASE_MAX } from "./cosmetics";
 import { EMPTY_PROFILE, type ProfileData } from "./store";
 

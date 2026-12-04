@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { describeAuthError, describeSyncError, retryDelay } from "@/lib/account/errors";
 
 describe("ошибки синхронизации", () => {
-  it("ошибка Supabase — объект, а не Error: вместо «[object Object]» понятный текст", () => {
+  it("ошибка API — объект, а не Error: вместо «[object Object]» понятный текст", () => {
     expect(describeSyncError({ code: "PGRST205", message: "Could not find the table" })).toContain("миграцию");
     expect(describeSyncError({ code: "42501", message: "permission denied" })).toContain("нет доступа");
     expect(describeSyncError({ code: "23514", message: "violates check constraint" })).toBe(
@@ -19,7 +19,7 @@ describe("ошибки синхронизации", () => {
 });
 
 describe("ошибки входа и регистрации", () => {
-  it("ответы Supabase превращаются в понятный русский текст", () => {
+  it("ответы авторизации превращаются в понятный русский текст", () => {
     expect(describeAuthError("Invalid login credentials")).toBe("Неверный ник, почта или пароль.");
     expect(describeAuthError("Email not confirmed")).toContain("Введи код из письма");
     expect(describeAuthError("User already registered")).toContain("уже зарегистрирована");

@@ -108,13 +108,12 @@ describe("квесты дня", () => {
     expect(pickDaily("2026-09-25", ctx)).toEqual(today);
   });
 
-  it("недоступные квесты не выпадают: нет этапов — нет «сдай этап», КТ закрыта — нет «задания КТ»", () => {
-    expect(ctx.ktOpen).toBe(false);
-    const done = { remainingStages: 0, ktOpen: false };
+  it("недоступные квесты не выпадают: нет этапов — нет «сдай этап»", () => {
+    expect(ctx.remainingStages).toBeGreaterThan(0);
+    const done = { remainingStages: 0 };
     for (let d = 1; d <= 28; d++) {
       const picks = pickDaily(`2026-02-${String(d).padStart(2, "0")}`, done).map((id) => findDaily(id));
       expect(picks.every((t) => t && t.needs === undefined)).toBe(true);
-      expect(pickDaily(`2026-02-${String(d).padStart(2, "0")}`, ctx)).not.toContain("kt_task");
     }
   });
 

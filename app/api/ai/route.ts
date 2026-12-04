@@ -1,92 +1,105 @@
-import { type GenerateContentResponse, GoogleGenAI } from "@google/genai";
-import { createClient } from "@supabase/supabase-js";
-import { buildContents, systemInstruction } from "@/lib/ai/prompt";
+import { buildMessages, type ChatMessage } from "@/lib/ai/prompt";
 import { clientIp, RateLimiter } from "@/lib/ai/rate-limit";
 import { mentorRequestSchema } from "@/lib/ai/schema";
+import {
+  getYandexAiConfig,
+  parseYandexSseStream,
+  YANDEX_CHAT_COMPLETIONS_URL,
+  type YandexAiConfig,
+  yandexAiHeaders,
+} from "@/lib/ai/yandex";
+import { userIdFromAuthorization } from "@/lib/auth/jwt";
 import { findStage } from "@/lib/content/load";
-import { checkGroupAccess } from "@/lib/group/server";
-import { supabaseConfig } from "@/lib/supabase/config";
-
-// Сначала новая модель, при ошибке или перегрузке — следующая; лёгкая lite-модель — последний запасной вариант.
-// Список можно переопределить переменной GEMINI_MODELS через запятую, не меняя код
-const MODELS = (process.env.GEMINI_MODELS ?? "gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite")
-  .split(",")
-  .map((m) => m.trim())
-  .filter(Boolean);
 
 const WINDOW_MS = 15 * 60 * 1000;
-// Гость — по IP, как на старом сайте; вошедший — по аккаунту и с запасом побольше
+// Гость — по IP; авторизованный пользователь — по id из JWT и с более высоким лимитом
 const guestLimiter = new RateLimiter(20, WINDOW_MS);
 const userLimiter = new RateLimiter(40, WINDOW_MS);
 
-const apiKey = process.env.GEMINI_API_KEY;
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
-const supabase = supabaseConfig
-  ? createClient(supabaseConfig.url, supabaseConfig.key, { auth: { persistSession: false, autoRefreshToken: false } })
-  : null;
+/** Сколько ждать первый фрагмент от модели */
+const FIRST_CHUNK_MS = 20_000;
+/** Предел на весь ответ: дольше студент ждать не станет */
+const ANSWER_MS = 60_000;
 
 function fail(status: number, error: string, headers?: HeadersInit) {
   return Response.json({ error }, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
-/** id пользователя из токена Supabase; с неверным или просроченным токеном запрос считается гостевым. */
-async function userId(authorization: string | null): Promise<string | null> {
-  const token = authorization?.match(/^Bearer (.+)$/)?.[1];
-  if (!supabase || !token) return null;
-  const { data, error } = await supabase.auth.getUser(token);
-  return error ? null : (data.user?.id ?? null);
-}
+type CompletionParams = {
+  messages: ChatMessage[];
+  temperature: number;
+  max_tokens: number;
+};
 
-/** Сколько ждать первый фрагмент от модели, прежде чем перейти к следующей */
-const FIRST_CHUNK_MS = 20_000;
-/** Предел на весь ответ: дольше студент ждать не станет */
-const ANSWER_MS = 60_000;
-
-type Params = Omit<Parameters<GoogleGenAI["models"]["generateContentStream"]>[0], "model">;
 type Opened = {
-  first: IteratorResult<GenerateContentResponse>;
-  rest: AsyncIterator<GenerateContentResponse>;
+  first: IteratorResult<string>;
+  rest: AsyncGenerator<string>;
   controller: AbortController;
+  cleanup: () => void;
 };
 
 /**
- * Открывает поток у первой модели, которая успела ответить. Перегрузка (503) видна уже на первом фрагменте;
- * у каждой попытки свой AbortController, связанный с запросом клиента, чтобы зависшую модель можно было бросить.
+ * Открывает поток YandexGPT и дожидается первого фрагмента. Отмена запроса клиента
+ * немедленно отменяет и платный запрос к модели.
  */
-async function openStream(params: Params, clientSignal: AbortSignal): Promise<Opened> {
-  if (!ai) throw new Error("AI не настроен");
-  let lastError: unknown;
-  for (const model of MODELS) {
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    clientSignal.addEventListener("abort", abort, { once: true });
-    const timer = setTimeout(abort, FIRST_CHUNK_MS);
-    try {
-      const stream = await ai.models.generateContentStream({
-        ...params,
-        model,
-        config: { ...params.config, abortSignal: controller.signal },
-      });
-      const rest = stream[Symbol.asyncIterator]();
-      const first = await rest.next();
-      clearTimeout(timer);
-      return { first, rest, controller };
-    } catch (error) {
-      clearTimeout(timer);
-      clientSignal.removeEventListener("abort", abort);
-      if (clientSignal.aborted) throw error;
-      lastError = error;
-      const reason = controller.signal.aborted
-        ? "нет ответа за 20 с"
-        : String(error instanceof Error ? error.message : error);
-      console.warn(`[ai] ${model}: ${reason.slice(0, 200)}`);
+async function openStream(
+  params: CompletionParams,
+  config: YandexAiConfig,
+  clientSignal: AbortSignal,
+): Promise<Opened> {
+  if (clientSignal.aborted) throw clientSignal.reason ?? new Error("Aborted");
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  clientSignal.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, FIRST_CHUNK_MS);
+  const cleanup = () => {
+    clearTimeout(timer);
+    clientSignal.removeEventListener("abort", abort);
+  };
+
+  try {
+    const response = await fetch(YANDEX_CHAT_COMPLETIONS_URL, {
+      method: "POST",
+      headers: yandexAiHeaders(config),
+      body: JSON.stringify({
+        model: config.model,
+        messages: params.messages,
+        stream: true,
+        temperature: params.temperature,
+        max_tokens: params.max_tokens,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok || !response.body) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`HTTP ${response.status}${errText ? `: ${errText.slice(0, 200)}` : ""}`);
     }
+
+    const rest = parseYandexSseStream(response.body);
+    const first = await rest.next();
+    if (first.done) throw new Error("YandexGPT вернула пустой поток.");
+    clearTimeout(timer);
+    return {
+      first,
+      rest,
+      controller,
+      cleanup: () => clientSignal.removeEventListener("abort", abort),
+    };
+  } catch (error) {
+    cleanup();
+    const reason = controller.signal.aborted
+      ? "нет ответа за 20 с"
+      : String(error instanceof Error ? error.message : error);
+    console.warn(`[ai] YandexGPT: ${reason.slice(0, 200)}`);
+    throw error;
   }
-  throw lastError;
 }
 
 export async function POST(request: Request) {
-  if (!ai) return fail(503, "AI-ментор на этом сервере пока не подключён.");
+  const config = getYandexAiConfig();
+  if (!config) return fail(503, "AI-ментор на этом сервере пока не подключён.");
 
   let body: unknown;
   try {
@@ -98,7 +111,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail(400, "Некорректный запрос к ментору.");
   const req = parsed.data;
 
-  const uid = await userId(request.headers.get("authorization"));
+  const uid = await userIdFromAuthorization(request.headers.get("authorization"));
   const limit = uid ? userLimiter.hit(`user:${uid}`) : guestLimiter.hit(`ip:${clientIp(request.headers)}`);
   if (!limit.ok) {
     const minutes = Math.ceil(limit.retryAfterMs / 60_000);
@@ -110,28 +123,20 @@ export async function POST(request: Request) {
   const [questId, stageId] = req.stageKey.split("/");
   const found = findStage(questId, stageId);
   if (!found) return fail(400, "Неизвестный этап.");
-  // Задание КТ ментор видит целиком: о нём спрашивает только тот, кому задание доступно
-  if (found.quest.track === "group") {
-    const access = await checkGroupAccess(request);
-    if (!access.ok) return fail(access.status, access.error);
-  }
 
   let opened: Opened;
   try {
     opened = await openStream(
       {
-        contents: buildContents(req, {
+        messages: buildMessages(req, {
           title: found.stage.title,
           questTitle: found.quest.title,
           task: found.stage.theory,
         }),
-        config: {
-          systemInstruction: systemInstruction(req.persona),
-          temperature: req.persona === "chill" ? 0.4 : 0.2,
-          // В лимит входят и «размышления» модели: при 600 токенах ответ обрывался на полуслове
-          maxOutputTokens: 4096,
-        },
+        temperature: req.persona === "chill" ? 0.4 : 0.2,
+        max_tokens: 1500,
       },
+      config,
       request.signal,
     );
   } catch {
@@ -140,29 +145,43 @@ export async function POST(request: Request) {
 
   const encoder = new TextEncoder();
   const deadline = setTimeout(() => opened.controller.abort(), ANSWER_MS);
+  let cancelled = false;
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
         let step = opened.first;
         while (!step.done) {
-          const text = step.value.text;
+          if (cancelled) break;
+          const text = step.value;
           if (text) controller.enqueue(encoder.encode(text));
           step = await opened.rest.next();
         }
       } catch (error) {
-        if (!request.signal.aborted) {
+        if (!request.signal.aborted && !cancelled) {
           // Модель оборвала ответ на середине (перегрузка) или не уложилась в минуту
           console.warn(`[ai] поток оборвался: ${String(error).slice(0, 200)}`);
           controller.enqueue(encoder.encode("\n\n_Ответ оборвался. Спроси ещё раз._"));
         }
       } finally {
         clearTimeout(deadline);
-        controller.close();
+        opened.cleanup();
+        await opened.rest.return(undefined).catch(() => {});
+        if (!cancelled) {
+          try {
+            controller.close();
+          } catch {
+            // Контроллер уже мог быть закрыт при отмене потока клиентом
+          }
+        }
       }
     },
     cancel() {
+      cancelled = true;
       clearTimeout(deadline);
+      opened.cleanup();
       opened.controller.abort();
+      void opened.rest.return(undefined).catch(() => {});
     },
   });
 

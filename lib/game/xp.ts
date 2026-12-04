@@ -1,7 +1,7 @@
 import type { ProgressData, StageProgress } from "@/lib/progress/types";
 import { achievementXp } from "./achievements";
 
-/** Задание контрольной точки: квесты kt1, kt2… */
+/** Исторические этапы контрольных точек удалённого раздела «Группа»: для подсчёта прошлого опыта */
 export const isKtKey = (key: string) => /^kt\d+\//.test(key);
 
 export type XpPart = { label: string; xp: number };
@@ -10,7 +10,7 @@ export type XpPart = { label: string; xp: number };
  * Опыт за первую сдачу этапа по состоянию этапа до сдачи. Считается один раз и сохраняется в этапе:
  * перепроверки и провалы после сдачи его не меняют.
  */
-export function stageXpParts(stage: StageProgress, isKt: boolean): XpPart[] {
+export function stageXpParts(stage: StageProgress, isKt = false): XpPart[] {
   const parts: XpPart[] = [{ label: isKt ? "Задание КТ" : "Этап", xp: isKt ? 80 : 40 }];
   if (!stage.fails) parts.push({ label: "С первой проверки", xp: 20 });
   if (!stage.hintUsed) parts.push({ label: "Без подсказок", xp: 10 });

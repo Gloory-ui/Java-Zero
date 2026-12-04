@@ -10,11 +10,10 @@ const catalog = buildXpCatalog(course);
 const byKind = (kind: string) => catalog.filter((r) => r.kind === kind);
 
 describe("каталог честного опыта для таблицы лидеров", () => {
-  it("в нём каждый этап курса, задание КТ дороже обычного этапа", () => {
+  it("в нём каждый этап курса с максимальным честным опытом", () => {
     const stages = byKind("stage");
     expect(stages).toHaveLength(course.reduce((n, q) => n + q.stages.length, 0));
     expect(stages.find((r) => r.id === "basics/memory-boxes")?.xp).toBe(70);
-    expect(stages.find((r) => r.id.startsWith("kt1/"))?.xp).toBe(110);
   });
 
   it("опыт достижения тот же, что начисляет сайт: иначе честный студент потеряет его в рейтинге", () => {

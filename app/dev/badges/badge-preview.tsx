@@ -3,8 +3,7 @@
 import { type CSSProperties, useState } from "react";
 import { AchievementBadge } from "@/components/game/achievement-badge";
 import { badgeArt } from "@/components/game/badge-art";
-import { GroupLevelCardView } from "@/components/game/group-level-card";
-import { GroupRankBadge, RankBadge } from "@/components/game/rank-badge";
+import { RankBadge } from "@/components/game/rank-badge";
 import { sound } from "@/lib/audio";
 import type { QuestOutline } from "@/lib/content/outline";
 import {
@@ -16,10 +15,9 @@ import {
   RARITY_ORDER,
 } from "@/lib/game/achievements";
 import { useToasts } from "@/lib/game/events";
-import { GROUP_RANKS } from "@/lib/game/group";
 import { RANKS } from "@/lib/game/ranks";
 
-const GROUPS: readonly AchievementGroup[] = ["course", "mastery", "exam", "streak", "daily", "group", "secret"];
+const GROUPS: readonly AchievementGroup[] = ["course", "mastery", "exam", "streak", "daily", "secret"];
 const NEONS = [
   { id: "default", label: "Фирменный", color: "" },
   { id: "cyan", label: "Циан", color: "#22d3ee" },
@@ -61,8 +59,7 @@ export function BadgePreview({ course }: { course: QuestOutline[] }) {
       <header>
         <h1 className="font-display text-3xl font-semibold">Витрина значков</h1>
         <p className="mt-2 text-muted">
-          {catalog.length} достижений, {RANKS.length} рангов и {GROUP_RANKS.length} званий раздела «Группа». Страница
-          только для разработки, на сайте её нет.
+          {catalog.length} достижений и {RANKS.length} рангов. Страница только для разработки, на сайте её нет.
         </p>
       </header>
 
@@ -164,21 +161,6 @@ export function BadgePreview({ course }: { course: QuestOutline[] }) {
           {RANKS.map((r, i) => (
             <Cell key={r.title} title={r.title} sub={`с ${r.level} уровня · эпоха ${Math.floor(i / 10) + 1}`}>
               <RankBadge rank={r} size={96} />
-            </Cell>
-          ))}
-        </ol>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <h2 className="font-display text-xl font-semibold">Звания раздела «Группа»</h2>
-        <p className="-mt-2 text-sm text-muted">
-          Отдельная шкала: 100 уровней за задания КТ и знаки группы, гербы в академическом золоте.
-        </p>
-        <GroupLevelCardView xp={2400} />
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {GROUP_RANKS.map((r, i) => (
-            <Cell key={r.title} title={r.title} sub={`с ${r.level} уровня группы · ступень ${Math.floor(i / 4) + 1}`}>
-              <GroupRankBadge rank={r} size={96} />
             </Cell>
           ))}
         </ol>

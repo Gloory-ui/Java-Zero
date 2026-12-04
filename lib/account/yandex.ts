@@ -1,5 +1,5 @@
-// Вход через Яндекс ID. В Supabase такого провайдера нет, поэтому OAuth идёт через наш сервер:
-// /api/auth/yandex → oauth.yandex.ru → /api/auth/yandex/callback → сессия Supabase в браузере.
+// Вход через Яндекс ID. OAuth идёт через наш сервер:
+// /api/auth/yandex → oauth.yandex.ru → /api/auth/yandex/callback → JWT-сессия в браузере.
 // Здесь чистые функции без сети, их проверяют юнит-тесты
 
 export const YANDEX_AUTHORIZE = "https://oauth.yandex.ru/authorize";
@@ -36,7 +36,7 @@ export type YandexInfo = {
 
 export type YandexProfile = { email: string; fullName: string | null; login: string | null; avatarUrl: string | null };
 
-/** Профиль для аккаунта Supabase. Без почты войти нельзя: по ней аккаунт Яндекса связывается с нашим */
+/** Профиль для аккаунта. Без почты войти нельзя: по ней аккаунт Яндекса связывается с нашим */
 export function yandexProfile(info: YandexInfo): YandexProfile | null {
   const email = (info.default_email ?? info.emails?.[0])?.trim().toLowerCase();
   if (!email) return null;
@@ -61,7 +61,7 @@ export function siteOrigin(request: Request): string {
   return configured || publicOrigin(request);
 }
 
-/** Адрес сайта, как его видит студент: за прокси Render запрос приходит по http на внутренний адрес */
+/** Адрес сайта, как его видит студент: за обратным прокси запрос приходит по http на внутренний адрес */
 export function publicOrigin(request: Request): string {
   const url = new URL(request.url);
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;

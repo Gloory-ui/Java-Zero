@@ -1,8 +1,8 @@
 "use client";
 
 import { create } from "zustand";
-import { loadSupabase } from "@/lib/account/session";
 import { useAccount } from "@/lib/account/store";
+import { authHeaders } from "@/lib/auth/client";
 import type { MentorRequestInput } from "./schema";
 
 export class MentorError extends Error {}
@@ -10,8 +10,7 @@ export class MentorError extends Error {}
 async function authHeader(): Promise<Record<string, string>> {
   if (useAccount.getState().status !== "signed-in") return {};
   try {
-    const { data } = await (await loadSupabase()).auth.getSession();
-    return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+    return await authHeaders();
   } catch {
     return {};
   }

@@ -6,13 +6,13 @@ import { LevelCardView } from "@/components/game/level-card";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { QuestOutline } from "@/lib/content/outline";
+import type { PublicProfile } from "@/lib/db/types";
 import { achievementCatalog, RARITY_ORDER } from "@/lib/game/achievements";
 import { rankForLevel } from "@/lib/game/ranks";
 import { levelInfo } from "@/lib/game/xp";
 import { accentById } from "@/lib/profile/cosmetics";
 import { fetchPublicProfile, PublicDataError } from "@/lib/profile/public";
 import { safeMediaUrl } from "@/lib/profile/safe-url";
-import type { PublicProfile } from "@/lib/supabase/database";
 import { type HeroData, ProfileHero } from "./profile-hero";
 import { Showcase } from "./showcase";
 import { StatCards } from "./stat-cards";
@@ -134,7 +134,7 @@ type LoadState =
   | { kind: "missing" }
   | { kind: "error"; message: string };
 
-/** Страница /u/ник: данные грузятся в браузере через публичную SQL-функцию */
+/** Страница /u/ник: данные грузятся в браузере через API */
 export function PublicProfilePage({ handle, course }: { handle: string; course: QuestOutline[] }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
 

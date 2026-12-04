@@ -1,30 +1,34 @@
 import { z } from "zod";
-import { HANDLE_RE, normalizeHandle, PASSWORD_MAX } from "@/lib/account/handle";
+import { HANDLE_RE, isEmailLogin, normalizeHandle, PASSWORD_MAX } from "@/lib/account/handle";
 import { clientIp, RateLimiter } from "@/lib/ai/rate-limit";
-import { supabaseAdmin, supabaseAnon } from "@/lib/supabase/server";
+import { isAuthEnabled, signTokenPair } from "@/lib/auth/jwt";
+import { verifyPassword } from "@/lib/auth/passwords";
+import { findUserByEmail, findUserByHandle, getClientUser, type UserRecord } from "@/lib/auth/users";
 
-// Вход по нику. По нику сервер находит аккаунт секретным ключом и входит паролем от имени пользователя, а в браузер
-// возвращает только сессию. Почта в ответ не попадает: иначе по нику можно было бы узнать чужой адрес.
-// Вход по почте идёт из браузера напрямую в Supabase, этот маршрут для него не нужен
 const WINDOW_MS = 15 * 60 * 1000;
 const byIp = new RateLimiter(10, WINDOW_MS);
-const byHandle = new RateLimiter(10, WINDOW_MS);
+const byLogin = new RateLimiter(10, WINDOW_MS);
 
-const bodySchema = z.object({
-  handle: z.string().max(40),
-  password: z
-    .string()
-    .min(1)
-    .max(PASSWORD_MAX * 4),
-});
+const bodySchema = z
+  .object({
+    login: z.string().max(254).optional(),
+    handle: z.string().max(254).optional(),
+    password: z
+      .string()
+      .min(1)
+      .max(PASSWORD_MAX * 4),
+  })
+  .refine((d) => Boolean((d.login ?? d.handle)?.trim()));
 
-// На «нет такого ника» и «неверный пароль» ответ одинаковый: так по маршруту не проверить, какие ники заняты
-const WRONG = "Неверный ник или пароль.";
+const WRONG = "Неверный ник, почта или пароль.";
 
 const json = (body: unknown, status = 200, headers?: HeadersInit) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
+/** Вход паролем по нику или почте. */
 export async function POST(request: Request) {
+  if (!isAuthEnabled()) return json({ error: "Вход на сайте не настроен." }, 503);
+
   let raw: unknown;
   try {
     raw = await request.json();
@@ -33,10 +37,12 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) return json({ error: WRONG }, 400);
-  const handle = normalizeHandle(parsed.data.handle);
-  if (!HANDLE_RE.test(handle)) return json({ error: WRONG }, 400);
 
-  for (const limit of [byIp.hit(clientIp(request.headers)), byHandle.hit(handle)]) {
+  const loginRaw = (parsed.data.login ?? parsed.data.handle ?? "").trim();
+  const emailLogin = isEmailLogin(loginRaw);
+  const key = emailLogin ? loginRaw.toLowerCase() : normalizeHandle(loginRaw);
+
+  for (const limit of [byIp.hit(clientIp(request.headers)), byLogin.hit(key)]) {
     if (!limit.ok) {
       const minutes = Math.ceil(limit.retryAfterMs / 60_000);
       return json({ error: `Слишком много попыток входа. Попробуй через ${minutes} мин.` }, 429, {
@@ -45,28 +51,44 @@ export async function POST(request: Request) {
     }
   }
 
-  const anon = supabaseAnon();
-  if (!supabaseAdmin || !anon) return json({ error: "Вход по нику пока не настроен. Войди по почте." }, 503);
+  if (!emailLogin && !HANDLE_RE.test(key)) return json({ error: WRONG }, 400);
 
-  const { data: profile, error: lookupError } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("handle", handle)
-    .maybeSingle();
-  if (lookupError) return json({ error: "Не удалось войти, попробуй ещё раз." }, 502);
-  if (!profile) return json({ error: WRONG }, 400);
-
-  const { data: account } = await supabaseAdmin.auth.admin.getUserById(profile.id);
-  const email = account.user?.email;
-  if (!email) return json({ error: WRONG }, 400);
-
-  const { data, error } = await anon.auth.signInWithPassword({ email, password: parsed.data.password });
-  if (error || !data.session) {
-    if (error && /not confirmed/i.test(error.message)) {
-      return json({ error: "Почта не подтверждена. Войди по почте, чтобы получить код." }, 403);
+  try {
+    let user: UserRecord | null = null;
+    if (emailLogin) {
+      user = await findUserByEmail(key);
+    } else {
+      const found = await findUserByHandle(key);
+      user = found?.user ?? null;
     }
-    if (error?.status === 429) return json({ error: "Слишком много попыток входа. Подожди немного." }, 429);
-    return json({ error: WRONG }, 400);
+
+    if (!user || !user.password_hash) return json({ error: WRONG }, 400);
+
+    const passwordOk = await verifyPassword(parsed.data.password, user.password_hash);
+    if (!passwordOk) return json({ error: WRONG }, 400);
+
+    if (!user.email_verified) {
+      return json(
+        {
+          error: "Почта не подтверждена. Введи код из письма.",
+          code: "email_not_confirmed",
+          email: user.email,
+        },
+        403,
+      );
+    }
+
+    const [tokens, clientUser] = await Promise.all([
+      signTokenPair({ id: user.id, email: user.email }),
+      getClientUser(user.id),
+    ]);
+
+    return json({
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      user: clientUser,
+    });
+  } catch {
+    return json({ error: "Не удалось войти, попробуй ещё раз." }, 503);
   }
-  return json({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
 }

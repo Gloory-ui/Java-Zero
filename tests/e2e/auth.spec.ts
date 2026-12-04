@@ -1,38 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { mockAuthMethods, mockSync, testSession as session, TEST_USER as USER } from "./helpers/auth";
 
-// Регистрация и вход с подменёнными ответами Supabase: настоящих аккаунтов тест не создаёт.
-// Без ключей Supabase (как в CI) аккаунты выключены, и проверять здесь нечего
-
-/** Неподписанный JWT: supabase-js читает из токена только срок действия */
-function fakeJwt(sub: string): string {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, exp, role: "authenticated", aud: "authenticated" })}.sig`;
-}
-
-const USER = { id: "11111111-1111-4111-8111-111111111111", email: "anna@example.com", aud: "authenticated" };
-
-function session() {
-  return {
-    access_token: fakeJwt(USER.id),
-    refresh_token: "refresh-token",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    user: { ...USER, identities: [{ id: USER.id, provider: "email" }], user_metadata: { user_name: "barsik" } },
-  };
-}
-
-/** Общие подмены: способы входа, данные пользователя и таблицы — синхронизации после входа есть с чем работать */
-async function mockSupabase(page: Page) {
-  await page.route("**/auth/v1/settings", (route) =>
-    route.fulfill({ json: { external: { email: true, github: true, google: true } } }),
-  );
-  await page.route("**/auth/v1/user", (route) => route.fulfill({ json: session().user }));
-  await page.route("**/rest/v1/**", (route) =>
-    route.fulfill({ status: route.request().method() === "GET" ? 200 : 204, json: [] }),
-  );
+// Настоящих аккаунтов тесты не создают: новые API авторизации и синхронизации подменяются на уровне HTTP.
+async function mockAccountApi(page: Page) {
+  await mockAuthMethods(page);
+  await mockSync(page);
 }
 
 async function openLogin(page: Page, query = "") {
@@ -40,22 +13,24 @@ async function openLogin(page: Page, query = "") {
   const disabled = page.getByText("Аккаунты на этой версии сайта ещё не подключены");
   const form = page.getByRole("button", { name: /Войти$|Зарегистрироваться$/ });
   await expect(disabled.or(form).first()).toBeVisible();
-  test.skip(await disabled.isVisible(), "Аккаунты не настроены в этой сборке");
+  expect(await disabled.isVisible()).toBe(false);
 }
 
 test("регистрация: ник, почта, пароль, затем 6-значный код из письма", async ({ page }) => {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   await page.route("**/api/auth/handle**", (route) => route.fulfill({ json: { available: true } }));
   let signupBody: Record<string, unknown> = {};
-  await page.route("**/auth/v1/signup**", async (route) => {
+  await page.route("**/api/auth/signup", async (route) => {
     signupBody = route.request().postDataJSON();
-    await route.fulfill({ json: { ...USER, identities: [{ id: USER.id, provider: "email" }] } });
+    await route.fulfill({ json: { ok: true } });
   });
   let verified = false;
-  await page.route("**/auth/v1/verify", async (route) => {
-    verified = route.request().postDataJSON().token === "123456";
+  await page.route("**/api/auth/verify", async (route) => {
+    verified = route.request().postDataJSON().code === "123456";
     await route.fulfill(
-      verified ? { json: session() } : { status: 403, json: { msg: "Token has expired or is invalid" } },
+      verified
+        ? { json: { ...session(), handle: "barsik", handleSaved: "ok" } }
+        : { status: 400, json: { error: "Код неверный или устарел. Запроси новый." } },
     );
   });
 
@@ -68,8 +43,7 @@ test("регистрация: ник, почта, пароль, затем 6-з�
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Подтверди почту" })).toBeVisible();
-  // Ник уходит в данные аккаунта: user_name — чтобы имя в профиле было ником, а не частью почты
-  expect(signupBody).toMatchObject({ email: USER.email, data: { handle: "barsik", user_name: "barsik" } });
+  expect(signupBody).toMatchObject({ email: USER.email, password: "secret-pass-1", handle: "barsik" });
 
   await page.getByLabel("Код из письма").fill("123456");
   await page.getByRole("button", { name: "Подтвердить" }).click();
@@ -79,16 +53,14 @@ test("регистрация: ник, почта, пароль, затем 6-з�
 
 /** Регистрация до шага с кодом; verify отвечает успехом только на 123456 */
 async function openCodeStep(page: Page) {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   await page.route("**/api/auth/handle**", (route) => route.fulfill({ json: { available: true } }));
-  await page.route("**/auth/v1/signup**", (route) =>
-    route.fulfill({ json: { ...USER, identities: [{ id: USER.id, provider: "email" }] } }),
-  );
-  await page.route("**/auth/v1/verify", (route) =>
+  await page.route("**/api/auth/signup", (route) => route.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/verify", (route) =>
     route.fulfill(
-      route.request().postDataJSON().token === "123456"
-        ? { json: session() }
-        : { status: 403, json: { msg: "Token has expired or is invalid" } },
+      route.request().postDataJSON().code === "123456"
+        ? { json: { ...session(), handle: "barsik", handleSaved: "ok" } }
+        : { status: 400, json: { error: "Код неверный или устарел. Запроси новый." } },
     ),
   );
   await openLogin(page, "?mode=signup&next=/course");
@@ -145,14 +117,17 @@ test("код восстановления колодой: при «меньше 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await mockSupabase(page);
-  await page.route("**/auth/v1/recover**", (route) => route.fulfill({ json: {} }));
+  await mockAccountApi(page);
   let tries = 0;
-  await page.route("**/auth/v1/verify", (route) =>
-    route.fulfill(
-      ++tries === 1 ? { status: 403, json: { msg: "Token has expired or is invalid" } } : { json: session() },
-    ),
-  );
+  await page.route("**/api/auth/reset", (route) => {
+    const body = route.request().postDataJSON() as { code?: string };
+    if (!body.code) return route.fulfill({ json: { ok: true } });
+    return route.fulfill(
+      ++tries === 1
+        ? { status: 400, json: { error: "Код неверный или устарел. Запроси новый." } }
+        : { json: session() },
+    );
+  });
   await openLogin(page);
   await page.getByRole("button", { name: "Забыл пароль?" }).click();
   await page.getByLabel("Почта").fill(USER.email);
@@ -186,7 +161,7 @@ test("код восстановления колодой: при «меньше 
 });
 
 test("регистрация: занятый ник видно сразу, кнопка неактивна", async ({ page }) => {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   await page.route("**/api/auth/handle**", (route) => route.fulfill({ json: { available: false } }));
   await openLogin(page, "?mode=signup");
   await page.getByLabel("Ник").fill("barsik");
@@ -195,7 +170,7 @@ test("регистрация: занятый ник видно сразу, кн�
 });
 
 test("вход по нику: сервер возвращает сессию, почту браузер не видит", async ({ page }) => {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   let body: Record<string, unknown> = {};
   await page.route("**/api/auth/login", async (route) => {
     body = route.request().postDataJSON();
@@ -211,11 +186,11 @@ test("вход по нику: сервер возвращает сессию, п
 });
 
 test("неверный пароль: понятная ошибка по-русски", async ({ page }) => {
-  await mockSupabase(page);
-  await page.route("**/auth/v1/token**", (route) =>
+  await mockAccountApi(page);
+  await page.route("**/api/auth/login", (route) =>
     route.fulfill({
-      status: 400,
-      json: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" },
+      status: 401,
+      json: { error: "Неверный ник, почта или пароль." },
     }),
   );
   await openLogin(page);
@@ -226,7 +201,7 @@ test("неверный пароль: понятная ошибка по-русс
 });
 
 test("пароль можно показать и скрыть", async ({ page }) => {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   await openLogin(page);
   const input = page.getByLabel("Пароль", { exact: true });
   await input.fill("secret");
@@ -243,7 +218,7 @@ test("Яндекс: без ключей приложения вход честн
 });
 
 test("Яндекс: сессия из адреса сохраняется, адрес очищается, студент идёт дальше", async ({ page }) => {
-  await mockSupabase(page);
+  await mockAccountApi(page);
   await openLogin(page);
   const { access_token, refresh_token } = session();
   const fragment = new URLSearchParams({ access_token, refresh_token, next: "/course" });

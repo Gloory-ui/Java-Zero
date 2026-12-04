@@ -7,18 +7,15 @@ import type { QuestOutline } from "@/lib/content/outline";
 import { type AchievementGroup, achievementCatalog, facts, GROUP_LABEL } from "@/lib/game/achievements";
 import { useRarity } from "@/lib/game/rarity";
 import { useProgress, useProgressHydrated } from "@/lib/progress/store";
-import { useVisibleCourse } from "@/lib/progress/visible";
 import { AchievementBadge, RARITY_COLOR } from "./achievement-badge";
 import { rarityText, whenText } from "./achievements-panel";
 
 type Filter = "all" | AchievementGroup;
 
-const FILTERS: readonly Filter[] = ["all", "course", "mastery", "exam", "streak", "daily", "group", "secret"];
+const FILTERS: readonly Filter[] = ["all", "course", "mastery", "exam", "streak", "daily", "secret"];
 
 /** Все достижения курса по группам: условие, редкость, прогресс серии и дата получения */
-export function AchievementsCatalog({ course: fullCourse }: { course: QuestOutline[] }) {
-  // КТ видят только участники группы
-  const course = useVisibleCourse(fullCourse);
+export function AchievementsCatalog({ course }: { course: QuestOutline[] }) {
   const hydrated = useProgressHydrated();
   const progress = useProgress();
   const rarity = useRarity();
@@ -36,7 +33,6 @@ export function AchievementsCatalog({ course: fullCourse }: { course: QuestOutli
     <div className={cn("flex flex-col gap-6", !hydrated && "opacity-0")}>
       <fieldset className="flex flex-wrap gap-2">
         <legend className="sr-only">Фильтр по группам</legend>
-        {/* Пустые группы не показываем: «Группа» видна только участникам раздела с КТ */}
         {FILTERS.filter((id) => total(id) > 0).map((id) => (
           <button
             key={id}

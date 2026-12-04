@@ -1,11 +1,10 @@
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { isDatabaseEnabled, query } from "@/lib/db/pool";
 import { getCourse } from "./load";
 import type { Quest, Stage } from "./schema";
 
 /**
  * Правки текстов курса из админки (таблица content_overrides) поверх файлов в git. Правятся только тексты:
  * новые этапы, тесты и код Java по-прежнему меняются в git с проверкой content:check.
- * Читает правки только сервер секретным ключом: среди них могут быть задания «Группы»
  */
 
 export type OverrideRow = { quest_id: string; stage_id: string; field: string; value: string };
@@ -85,19 +84,20 @@ const TTL_MS = 30_000;
 let cached: { at: number; value: Overrides } | undefined;
 
 /**
- * Правки из базы (только на сервере). Без секретного ключа или при ошибке базы — последние прочитанные
+ * Правки из базы (только на сервере). Без базы или при ошибке — последние прочитанные
  * или никаких: страница курса не должна падать из-за правок
  */
 export async function loadOverrides(): Promise<Overrides> {
-  if (!supabaseAdmin) return NO_OVERRIDES;
+  if (!isDatabaseEnabled()) return NO_OVERRIDES;
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
-  const { data, error } = await supabaseAdmin.from("content_overrides").select("quest_id, stage_id, field, value");
-  if (error) {
-    console.error("content_overrides:", error.message);
+  try {
+    const { rows } = await query<OverrideRow>("select quest_id, stage_id, field, value from public.content_overrides");
+    cached = { at: Date.now(), value: toOverrides(rows) };
+    return cached.value;
+  } catch (error) {
+    console.error("content_overrides:", error instanceof Error ? error.message : String(error));
     return cached?.value ?? NO_OVERRIDES;
   }
-  cached = { at: Date.now(), value: toOverrides(data as OverrideRow[]) };
-  return cached.value;
 }
 
 /** Забыть прочитанные правки: после сохранения в админке страницы пересобираются уже с новыми */

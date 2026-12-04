@@ -1,7 +1,6 @@
 "use client";
 
 import { create } from "zustand";
-import { accountsEnabled } from "@/lib/supabase/config";
 
 export type AccountUser = {
   id: string;
@@ -13,7 +12,7 @@ export type AccountUser = {
 };
 
 export type AccountState = {
-  /** disabled — Supabase не настроен, сайт работает только с локальным прогрессом */
+  /** disabled — база данных на сервере не настроена, сайт работает только с локальным прогрессом */
   status: "disabled" | "loading" | "signed-out" | "signed-in";
   user: AccountUser | null;
   sync: "idle" | "syncing" | "synced" | "error";
@@ -22,7 +21,7 @@ export type AccountState = {
 };
 
 export const useAccount = create<AccountState>(() => ({
-  status: accountsEnabled ? "loading" : "disabled",
+  status: "loading",
   user: null,
   sync: "idle",
 }));

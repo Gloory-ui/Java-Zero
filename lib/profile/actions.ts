@@ -1,8 +1,8 @@
 "use client";
 
 import { HANDLE_RE, normalizeHandle } from "@/lib/account/handle";
-import { loadSupabase } from "@/lib/account/session";
 import { useAccount } from "@/lib/account/store";
+import { authFetch } from "@/lib/auth/client";
 import { CUSTOM_BANNER } from "./cosmetics";
 import { type MediaKind, prepareImage, uploadImage } from "./media";
 import { useProfile } from "./store";
@@ -15,10 +15,11 @@ export async function checkHandle(raw: string): Promise<HandleCheck> {
   const handle = normalizeHandle(raw);
   if (!HANDLE_RE.test(handle)) return "invalid";
   try {
-    const supabase = await loadSupabase();
-    const { data, error } = await supabase.rpc("handle_available", { p_handle: handle });
-    if (error) return "error";
-    return data ? "ok" : "taken";
+    const res = await authFetch(`/api/profile/handle?handle=${encodeURIComponent(handle)}`);
+    if (!res.ok) return "error";
+    const body = (await res.json()) as { available?: boolean; reason?: string };
+    if (body.reason === "invalid") return "invalid";
+    return body.available ? "ok" : "taken";
   } catch {
     return "error";
   }
@@ -26,7 +27,7 @@ export async function checkHandle(raw: string): Promise<HandleCheck> {
 
 /**
  * Ник сохраняется отдельно от остального профиля: уникальность проверяет база, занятый ник вернёт «taken».
- * uid передают явно сразу после регистрации: состояние аккаунта в этот момент ещё не обновилось
+ * uid можно передать явно сразу после регистрации: состояние аккаунта в этот момент ещё может обновляться
  */
 export async function saveHandle(raw: string, userId?: string): Promise<HandleCheck> {
   const handle = normalizeHandle(raw);
@@ -34,10 +35,16 @@ export async function saveHandle(raw: string, userId?: string): Promise<HandleCh
   const uid = userId ?? useAccount.getState().user?.id;
   if (!uid) return "error";
   try {
-    const supabase = await loadSupabase();
-    const { error } = await supabase.from("profiles").update({ handle }).eq("id", uid);
-    if (error) return error.code === "23505" ? "taken" : "error";
-    useProfile.getState().set({ handle });
+    const res = await authFetch("/api/profile/handle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle }),
+    });
+    if (res.status === 409) return "taken";
+    if (!res.ok) return "error";
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; handle?: string } | null;
+    if (!body?.ok) return "error";
+    useProfile.getState().set({ handle: body.handle ?? handle });
     return "ok";
   } catch {
     return "error";

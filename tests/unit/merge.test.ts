@@ -28,10 +28,10 @@ const remote: ProgressData = {
   cleanRun: 4,
   stages: {
     "basics/memory-boxes": { attempts: ["b", "z"], passedAt: 100, code: "cloud", cheatUsed: true },
-    "kt1/guess-number": { attempts: [], passedAt: 900 },
+    "calc/switch-zero": { attempts: [], passedAt: 900 },
   },
   achievements: { first_var: 400, streak_master: 800 },
-  lastStage: "kt1/guess-number",
+  lastStage: "calc/switch-zero",
 };
 
 describe("слияние локального и облачного прогресса", () => {
@@ -47,7 +47,7 @@ describe("слияние локального и облачного прогре
 
   it("этапы объединяются, серия — максимум, ачивки — самая ранняя дата, настройки — с устройства", () => {
     const merged = mergeProgress(local, remote);
-    expect(Object.keys(merged.stages).sort()).toEqual(["basics/memory-boxes", "basics/remainder", "kt1/guess-number"]);
+    expect(Object.keys(merged.stages).sort()).toEqual(["basics/memory-boxes", "basics/remainder", "calc/switch-zero"]);
     expect(merged.cleanRun).toBe(4);
     expect(merged.achievements).toEqual({ first_var: 400, streak_master: 800 });
     expect(merged.persona).toBe("dushny");
@@ -95,7 +95,7 @@ describe("слияние локального и облачного прогре
   });
 
   it("ключи этапов проверяются так же, как в схеме БД", () => {
-    expect(isSyncableKey("kt1/guess-number")).toBe(true);
+    expect(isSyncableKey("calc/switch-zero")).toBe(true);
     expect(isSyncableKey("../x")).toBe(false);
     expect(isSyncableKey("Basics/Upper")).toBe(false);
   });
@@ -105,7 +105,7 @@ describe("чей прогресс в браузере при входе", () => 
   it("гостевой прогресс сливается с аккаунтом", () => {
     const merged = progressOnSignIn(local, null, remote, "user-a");
     expect(Object.keys(merged.stages)).toContain("basics/remainder");
-    expect(Object.keys(merged.stages)).toContain("kt1/guess-number");
+    expect(Object.keys(merged.stages)).toContain("calc/switch-zero");
   });
 
   it("прогресс этого же аккаунта тоже сливается: изменения, сделанные без сети, не теряются", () => {
@@ -121,7 +121,7 @@ describe("чей прогресс в браузере при входе", () => 
 
 describe("адрес возврата после входа", () => {
   it("пускает только пути этого сайта", () => {
-    expect(safeNext("/learn/kt1/guess-number")).toBe("/learn/kt1/guess-number");
+    expect(safeNext("/learn/calc/switch-zero")).toBe("/learn/calc/switch-zero");
     expect(safeNext("//evil.example")).toBe("/course");
     expect(safeNext("/\\evil.example")).toBe("/course");
     expect(safeNext("https://evil.example")).toBe("/course");

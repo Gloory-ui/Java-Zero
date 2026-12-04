@@ -1,41 +1,29 @@
 "use client";
 
-import { supabaseConfig } from "@/lib/supabase/config";
-import type { LeaderRow, PublicProfile } from "@/lib/supabase/database";
+import type { LeaderRow, PublicProfile } from "@/lib/db/types";
 
 export class PublicDataError extends Error {}
 
-/**
- * Публичные данные читаются через SQL-функции прямо из REST Supabase: гостю не нужна библиотека supabase-js,
- * а функции отдают только поля для показа и только открытые профили.
- */
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  if (!supabaseConfig) throw new PublicDataError("Аккаунты на этой версии сайта не подключены.");
+async function fetchPublicJson<T>(url: string, allowNotFound = false): Promise<T | null> {
   let res: Response;
   try {
-    res = await fetch(`${supabaseConfig.url}/rest/v1/rpc/${fn}`, {
-      method: "POST",
-      headers: {
-        apikey: supabaseConfig.key,
-        Authorization: `Bearer ${supabaseConfig.key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(args),
-    });
+    res = await fetch(url);
   } catch {
     throw new PublicDataError("Нет связи с сервером. Проверь интернет и обнови страницу.");
   }
+  if (res.status === 503) throw new PublicDataError("Аккаунты на этой версии сайта не подключены.");
+  if (allowNotFound && res.status === 404) return null;
   if (!res.ok) throw new PublicDataError(`Сервер ответил ошибкой ${res.status}. Попробуй позже.`);
   return (await res.json()) as T;
 }
 
 /** null — профиля нет или он скрыт владельцем */
 export function fetchPublicProfile(handle: string): Promise<PublicProfile | null> {
-  return rpc<PublicProfile | null>("get_public_profile", { p_handle: handle });
+  return fetchPublicJson<PublicProfile | null>(`/api/profile/${encodeURIComponent(handle)}`, true);
 }
 
-export function fetchLeaderboard(period: "week" | "all"): Promise<LeaderRow[]> {
-  return rpc<LeaderRow[]>("leaderboard", { p_period: period });
+export async function fetchLeaderboard(period: "week" | "all"): Promise<LeaderRow[]> {
+  return (await fetchPublicJson<LeaderRow[]>(`/api/leaderboard?period=${encodeURIComponent(period)}`)) ?? [];
 }
 
 export function profileUrl(handle: string): string {
