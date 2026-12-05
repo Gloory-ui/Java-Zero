@@ -1,0 +1,75 @@
+<mxfile host="app.diagrams.net" modified="2026-12-05T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="context" name="01 Context">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="C4 Level 1 — Context: Java-Zero Coursework" style="text;html=1;fontSize=24;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="800" height="50" as="geometry"/></mxCell>
+        <mxCell id="person" value="Студент / преподаватель&#xa;Работает с учебными задачами" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B5CAD;fontColor=#FFFFFF;strokeColor=#063B70;fontSize=16;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="250" width="240" height="130" as="geometry"/></mxCell>
+        <mxCell id="system" value="Java-Zero Coursework&#xa;Управляет пользователями, задачами и уведомлениями" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#6D4AFF;fontColor=#FFFFFF;strokeColor=#4A2DB8;fontSize=18;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="445" y="210" width="340" height="210" as="geometry"/></mxCell>
+        <mxCell id="github" value="GitHub: Gloory-ui/Java-Zero&#xa;Хранит исходный код и документацию" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=15;" vertex="1" parent="1"><mxGeometry x="900" y="160" width="260" height="120" as="geometry"/></mxCell>
+        <mxCell id="prod" value="Продакшен Java-Zero&#xa;java.kogostore.ru&#xa;Отдельный runtime-контур" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#047857;fontSize=15;" vertex="1" parent="1"><mxGeometry x="900" y="360" width="260" height="130" as="geometry"/></mxCell>
+        <mxCell id="e1" value="HTTP/JSON через браузер, Postman или curl" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="person" target="system"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="исходный код и учебные материалы" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="system" target="github"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="нет runtime-зависимости" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=none;strokeColor=#047857;" edge="1" parent="1" source="system" target="prod"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="container" name="02 Container">
+    <mxGraphModel dx="1500" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="c0"/>
+        <mxCell id="c1" parent="c0"/>
+        <mxCell id="ctitle" value="C4 Level 2 — Container" style="text;html=1;fontSize=24;fontStyle=1;align=left;" vertex="1" parent="c1"><mxGeometry x="40" y="25" width="600" height="50" as="geometry"/></mxCell>
+        <mxCell id="client" value="Клиент&#xa;Browser / Postman / curl" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B5CAD;fontColor=#FFFFFF;strokeColor=#063B70;fontSize=16;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="40" y="300" width="210" height="110" as="geometry"/></mxCell>
+        <mxCell id="gateway" value="API Gateway&#xa;Nginx 1.27&#xa;localhost:18080" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F59E0B;fontColor=#111827;strokeColor=#B45309;fontSize=16;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="330" y="280" width="220" height="150" as="geometry"/></mxCell>
+        <mxCell id="users" value="Users Service&#xa;Java 21&#xa;CRUD /users" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2563EB;fontColor=#FFFFFF;strokeColor=#1E40AF;fontSize=15;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="680" y="120" width="230" height="130" as="geometry"/></mxCell>
+        <mxCell id="learning" value="Learning Service&#xa;Java 21&#xa;CRUD /tasks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#6D4AFF;fontColor=#FFFFFF;strokeColor=#4A2DB8;fontSize=15;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="680" y="315" width="230" height="130" as="geometry"/></mxCell>
+        <mxCell id="notifications" value="Notifications Service&#xa;Java 21&#xa;/notifications" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2563EB;fontColor=#FFFFFF;strokeColor=#1E40AF;fontSize=15;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="680" y="510" width="230" height="130" as="geometry"/></mxCell>
+        <mxCell id="postgres" value="PostgreSQL 16&#xa;users, learning_tasks, notifications&#xa;named volume db_data" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#10B981;fontColor=#FFFFFF;strokeColor=#047857;fontSize=15;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="1110" y="240" width="280" height="190" as="geometry"/></mxCell>
+        <mxCell id="redis" value="Redis 7&#xa;task:{id} cache&#xa;TTL 120 sec" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#EF4444;fontColor=#FFFFFF;strokeColor=#991B1B;fontSize=15;fontStyle=1;" vertex="1" parent="c1"><mxGeometry x="1130" y="510" width="240" height="150" as="geometry"/></mxCell>
+        <mxCell id="ce1" value="HTTP/JSON" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="client" target="gateway"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce2" value="/users" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="gateway" target="users"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce3" value="/tasks" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="gateway" target="learning"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce4" value="/notifications" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="gateway" target="notifications"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce5" value="проверка userId по HTTP" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6D4AFF;" edge="1" parent="c1" source="learning" target="users"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce6" value="создать уведомление по HTTP" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6D4AFF;" edge="1" parent="c1" source="learning" target="notifications"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce7" value="JDBC/SQL" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="users" target="postgres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce8" value="JDBC/SQL" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="learning" target="postgres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce9" value="JDBC/SQL" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="c1" source="notifications" target="postgres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ce10" value="RESP cache-aside" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#EF4444;" edge="1" parent="c1" source="learning" target="redis"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="component" name="03 Component">
+    <mxGraphModel dx="1500" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="p0"/>
+        <mxCell id="p1" parent="p0"/>
+        <mxCell id="ptitle" value="C4 Level 3 — Components: Learning Service" style="text;html=1;fontSize=24;fontStyle=1;align=left;" vertex="1" parent="p1"><mxGeometry x="40" y="25" width="800" height="50" as="geometry"/></mxCell>
+        <mxCell id="pgateway" value="API Gateway&#xa;Nginx" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F59E0B;strokeColor=#B45309;fontSize=15;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="50" y="320" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="boundary" value="Learning Service — Java 21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6D4AFF;strokeWidth=3;fontSize=18;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="p1"><mxGeometry x="300" y="100" width="820" height="650" as="geometry"/></mxCell>
+        <mxCell id="handler" value="HTTP Handler&#xa;маршруты, JSON, статусы" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="360" y="300" width="190" height="120" as="geometry"/></mxCell>
+        <mxCell id="service" value="Task Service&#xa;валидация и сценарии" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#6D28D9;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="620" y="300" width="190" height="120" as="geometry"/></mxCell>
+        <mxCell id="repository" value="Task Repository&#xa;JDBC / SQL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#047857;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="860" y="160" width="190" height="110" as="geometry"/></mxCell>
+        <mxCell id="usersclient" value="Users HTTP Client&#xa;GET /users/{id}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="430" y="540" width="190" height="110" as="geometry"/></mxCell>
+        <mxCell id="notifyclient" value="Notifications HTTP Client&#xa;POST /notifications" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="660" y="540" width="210" height="110" as="geometry"/></mxCell>
+        <mxCell id="cache" value="Redis Cache Adapter&#xa;GET / SETEX / DEL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#B91C1C;fontSize=14;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="900" y="540" width="180" height="110" as="geometry"/></mxCell>
+        <mxCell id="pusers" value="Users Service" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2563EB;fontColor=#FFFFFF;strokeColor=#1E40AF;fontSize=15;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="1230" y="150" width="210" height="90" as="geometry"/></mxCell>
+        <mxCell id="pnotify" value="Notifications Service" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2563EB;fontColor=#FFFFFF;strokeColor=#1E40AF;fontSize=15;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="1230" y="330" width="210" height="90" as="geometry"/></mxCell>
+        <mxCell id="pdb" value="PostgreSQL 16" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#10B981;fontColor=#FFFFFF;strokeColor=#047857;fontSize=15;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="1240" y="500" width="190" height="120" as="geometry"/></mxCell>
+        <mxCell id="predis" value="Redis 7" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#EF4444;fontColor=#FFFFFF;strokeColor=#991B1B;fontSize=15;fontStyle=1;" vertex="1" parent="p1"><mxGeometry x="1240" y="680" width="190" height="100" as="geometry"/></mxCell>
+        <mxCell id="pe1" value="/tasks HTTP/JSON" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="pgateway" target="handler"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe2" value="DTO" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="handler" target="service"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe3" value="CRUD" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="service" target="repository"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe4" value="validate user" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="service" target="usersclient"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe5" value="task completed" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="service" target="notifyclient"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe6" value="cache-aside" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="service" target="cache"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe7" value="HTTP" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="usersclient" target="pusers"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe8" value="HTTP" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="notifyclient" target="pnotify"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe9" value="JDBC" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="repository" target="pdb"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pe10" value="RESP" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="p1" source="cache" target="predis"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

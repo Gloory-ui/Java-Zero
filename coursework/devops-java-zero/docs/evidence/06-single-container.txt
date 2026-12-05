@@ -1,0 +1,18 @@
+Команды:
+docker build -t java-zero-users:coursework .\users-service
+docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:coursework
+curl.exe http://localhost:8080/health
+docker ps --filter name=java-zero-users-demo
+docker logs java-zero-users-demo
+
+Результат 05.12.2026:
+{"status":"ok","service":"users-service"}
+
+NAMES                  STATUS                    PORTS
+java-zero-users-demo   Up 12 seconds (healthy)   0.0.0.0:8080->8080/tcp
+
+[users-service] started on port 8080
+[users-service] GET /health
+
+Контейнер запущен без PostgreSQL: `/health` является liveness endpoint. Для
+Compose endpoint `/ready` отдельно подтверждает соединение с базой.

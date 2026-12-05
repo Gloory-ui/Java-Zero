@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1050" viewBox="0 0 1800 1050">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <style>
+      .title{font:700 34px 'Segoe UI',sans-serif;fill:#0f172a}.sub{font:18px 'Segoe UI',sans-serif;fill:#475569}.h{font:700 20px 'Segoe UI',sans-serif}.p{font:16px 'Segoe UI',sans-serif}.edge{fill:none;stroke:#334155;stroke-width:3;marker-end:url(#a)}.violet{stroke:#6d4aff}.red{stroke:#ef4444}.label{font:600 15px 'Segoe UI',sans-serif;fill:#334155}.box{stroke-width:3;rx:20}
+    </style>
+  </defs>
+  <rect width="1800" height="1050" fill="#f8fafc"/>
+  <text x="50" y="62" class="title">C4 Level 2 — Container</text>
+  <text x="50" y="96" class="sub">Шесть контейнеров в отдельной Docker Compose сети</text>
+
+  <rect x="40" y="390" width="220" height="145" class="box" fill="#0b5cad" stroke="#063b70"/>
+  <text x="150" y="442" text-anchor="middle" class="h" fill="white">Клиент</text><text x="150" y="475" text-anchor="middle" class="p" fill="#dbeafe">Browser / Postman / curl</text><text x="150" y="510" text-anchor="middle" class="p" fill="white">[Person]</text>
+  <rect x="350" y="370" width="250" height="180" class="box" fill="#f59e0b" stroke="#b45309"/>
+  <text x="475" y="425" text-anchor="middle" class="h" fill="#111827">API Gateway</text><text x="475" y="458" text-anchor="middle" class="p">Nginx 1.27</text><text x="475" y="490" text-anchor="middle" class="p">localhost:18080</text><text x="475" y="525" text-anchor="middle" class="p">[Container]</text>
+
+  <rect x="730" y="155" width="275" height="160" class="box" fill="#2563eb" stroke="#1e40af"/>
+  <text x="867" y="210" text-anchor="middle" class="h" fill="white">Users Service</text><text x="867" y="245" text-anchor="middle" class="p" fill="#dbeafe">Java 21 · CRUD /users</text><text x="867" y="280" text-anchor="middle" class="p" fill="white">[Container]</text>
+  <rect x="730" y="390" width="275" height="160" class="box" fill="#6d4aff" stroke="#4a2db8"/>
+  <text x="867" y="445" text-anchor="middle" class="h" fill="white">Learning Service</text><text x="867" y="480" text-anchor="middle" class="p" fill="#ede9fe">Java 21 · CRUD /tasks</text><text x="867" y="515" text-anchor="middle" class="p" fill="white">[Container]</text>
+  <rect x="730" y="625" width="275" height="160" class="box" fill="#2563eb" stroke="#1e40af"/>
+  <text x="867" y="680" text-anchor="middle" class="h" fill="white">Notifications Service</text><text x="867" y="715" text-anchor="middle" class="p" fill="#dbeafe">Java 21 · /notifications</text><text x="867" y="750" text-anchor="middle" class="p" fill="white">[Container]</text>
+
+  <path d="M1260 260 Q1400 205 1540 260 V520 Q1400 575 1260 520 Z" fill="#10b981" stroke="#047857" stroke-width="3"/>
+  <ellipse cx="1400" cy="260" rx="140" ry="55" fill="#34d399" stroke="#047857" stroke-width="3"/>
+  <text x="1400" y="340" text-anchor="middle" class="h" fill="white">PostgreSQL 16</text><text x="1400" y="378" text-anchor="middle" class="p" fill="white">users · tasks · notifications</text><text x="1400" y="414" text-anchor="middle" class="p" fill="white">named volume db_data</text><text x="1400" y="475" text-anchor="middle" class="p" fill="white">[Container / Database]</text>
+  <path d="M1290 680 Q1400 640 1510 680 V850 Q1400 890 1290 850 Z" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+  <ellipse cx="1400" cy="680" rx="110" ry="40" fill="#f87171" stroke="#991b1b" stroke-width="3"/>
+  <text x="1400" y="750" text-anchor="middle" class="h" fill="white">Redis 7</text><text x="1400" y="785" text-anchor="middle" class="p" fill="white">task:{id} · TTL 120 sec</text><text x="1400" y="825" text-anchor="middle" class="p" fill="white">[Container / Cache]</text>
+
+  <path class="edge" d="M260 462 H350"/><text x="275" y="445" class="label">HTTP/JSON</text>
+  <path class="edge" d="M600 415 C650 330 665 235 730 235"/><text x="610" y="320" class="label">/users</text>
+  <path class="edge" d="M600 465 H730"/><text x="635" y="448" class="label">/tasks</text>
+  <path class="edge" d="M600 515 C650 595 665 705 730 705"/><text x="610" y="625" class="label">/notifications</text>
+  <path class="edge violet" d="M790 390 V315"/><text x="800" y="353" class="label">GET user</text>
+  <path class="edge violet" d="M945 550 V625"/><text x="955" y="593" class="label">POST event</text>
+  <path class="edge" d="M1005 220 H1260"/><text x="1085" y="203" class="label">JDBC / SQL</text>
+  <path class="edge" d="M1005 470 H1260"/><text x="1085" y="453" class="label">JDBC / SQL</text>
+  <path class="edge" d="M1005 700 C1100 650 1170 520 1260 500"/><text x="1085" y="630" class="label">JDBC / SQL</text>
+  <path class="edge red" d="M1005 525 C1110 600 1180 745 1290 760"/><text x="1090" y="690" class="label">RESP cache-aside</text>
+
+  <rect x="300" y="915" width="1200" height="75" rx="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <text x="900" y="962" text-anchor="middle" class="p" fill="#334155">Docker network: java-zero-coursework-network · PostgreSQL и Redis не публикуют порты на хост</text>
+</svg>

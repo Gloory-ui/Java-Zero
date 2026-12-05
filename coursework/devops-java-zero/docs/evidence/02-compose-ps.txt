@@ -1,0 +1,15 @@
+Команда:
+docker compose ps
+
+Результат 05.12.2026:
+
+SERVICE                 STATUS                PORTS
+api-gateway             Up (healthy)          0.0.0.0:18080->80/tcp
+db                      Up (healthy)          5432/tcp
+learning-service        Up (healthy)          8080/tcp
+notifications-service   Up (healthy)          8080/tcp
+redis                   Up (healthy)          6379/tcp
+users-service           Up (healthy)          8080/tcp
+
+Наружу опубликован только API Gateway. PostgreSQL, Redis и Java-сервисы доступны
+только во внутренней Docker-сети.

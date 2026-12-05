@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="800" viewBox="0 0 1400 800">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title{font:700 34px 'Segoe UI',sans-serif;fill:#0f172a}.subtitle{font:18px 'Segoe UI',sans-serif;fill:#475569}
+      .h{font:700 22px 'Segoe UI',sans-serif}.p{font:17px 'Segoe UI',sans-serif}.edge{fill:none;stroke:#334155;stroke-width:3;marker-end:url(#arrow)}
+      .label{font:600 16px 'Segoe UI',sans-serif;fill:#334155}.box{stroke-width:3;rx:24}
+    </style>
+  </defs>
+  <rect width="1400" height="800" fill="#f8fafc"/>
+  <text x="60" y="70" class="title">C4 Level 1 — Context</text>
+  <text x="60" y="106" class="subtitle">Java-Zero Coursework: учебный DevOps-контур</text>
+
+  <path class="edge" d="M340 395 H510"/>
+  <text x="365" y="375" class="label">HTTP / JSON</text>
+  <path class="edge" d="M890 340 H1070"/>
+  <text x="925" y="320" class="label">код и документация</text>
+  <path d="M890 475 H1070" fill="none" stroke="#047857" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="920" y="455" class="label" fill="#047857">нет runtime-связи</text>
+
+  <rect x="70" y="300" width="270" height="190" class="box" fill="#0b5cad" stroke="#063b70"/>
+  <circle cx="205" cy="345" r="24" fill="none" stroke="white" stroke-width="4"/>
+  <path d="M155 420 Q205 370 255 420" fill="none" stroke="white" stroke-width="5"/>
+  <text x="205" y="455" text-anchor="middle" class="h" fill="white">Студент / преподаватель</text>
+  <text x="205" y="480" text-anchor="middle" class="p" fill="#dbeafe">Работает с задачами</text>
+
+  <rect x="510" y="250" width="380" height="290" class="box" fill="#6d4aff" stroke="#4a2db8"/>
+  <text x="700" y="330" text-anchor="middle" class="h" fill="white">Java-Zero Coursework</text>
+  <text x="700" y="375" text-anchor="middle" class="p" fill="#ede9fe">Управляет пользователями,</text>
+  <text x="700" y="405" text-anchor="middle" class="p" fill="#ede9fe">учебными задачами</text>
+  <text x="700" y="435" text-anchor="middle" class="p" fill="#ede9fe">и уведомлениями</text>
+  <text x="700" y="495" text-anchor="middle" class="p" fill="white">[Software System]</text>
+
+  <rect x="1070" y="235" width="270" height="180" class="box" fill="#f1f5f9" stroke="#475569"/>
+  <text x="1205" y="300" text-anchor="middle" class="h" fill="#0f172a">GitHub Repository</text>
+  <text x="1205" y="335" text-anchor="middle" class="p" fill="#475569">Gloory-ui/Java-Zero</text>
+  <text x="1205" y="370" text-anchor="middle" class="p" fill="#475569">[External System]</text>
+
+  <rect x="1070" y="460" width="270" height="180" class="box" fill="#ecfdf5" stroke="#047857"/>
+  <text x="1205" y="520" text-anchor="middle" class="h" fill="#065f46">Production Java-Zero</text>
+  <text x="1205" y="555" text-anchor="middle" class="p" fill="#047857">java.kogostore.ru</text>
+  <text x="1205" y="590" text-anchor="middle" class="p" fill="#047857">Отдельный контур</text>
+  <text x="1205" y="620" text-anchor="middle" class="p" fill="#047857">[External System]</text>
+
+  <text x="60" y="740" class="subtitle">Рабочий сайт не зависит от учебных контейнеров и продолжает разворачиваться отдельно.</text>
+</svg>

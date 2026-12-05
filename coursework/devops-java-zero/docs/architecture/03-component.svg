@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1050" viewBox="0 0 1800 1050">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <style>
+      .title{font:700 34px 'Segoe UI',sans-serif;fill:#0f172a}.sub{font:18px 'Segoe UI',sans-serif;fill:#475569}.h{font:700 19px 'Segoe UI',sans-serif}.p{font:15px 'Segoe UI',sans-serif}.edge{fill:none;stroke:#334155;stroke-width:3;marker-end:url(#a)}.label{font:600 14px 'Segoe UI',sans-serif;fill:#334155}.box{stroke-width:3;rx:18}
+    </style>
+  </defs>
+  <rect width="1800" height="1050" fill="#f8fafc"/>
+  <text x="50" y="62" class="title">C4 Level 3 — Component</text><text x="50" y="96" class="sub">Внутренняя структура Learning Service</text>
+  <rect x="315" y="125" width="1020" height="790" rx="30" fill="#faf8ff" stroke="#6d4aff" stroke-width="4"/>
+  <text x="350" y="170" class="h" fill="#4a2db8">Learning Service [Java 21 Container]</text>
+
+  <rect x="45" y="430" width="210" height="120" class="box" fill="#f59e0b" stroke="#b45309"/><text x="150" y="480" text-anchor="middle" class="h">API Gateway</text><text x="150" y="515" text-anchor="middle" class="p">Nginx</text>
+  <rect x="385" y="385" width="215" height="150" class="box" fill="#dbeafe" stroke="#1d4ed8"/><text x="492" y="435" text-anchor="middle" class="h">HTTP Handler</text><text x="492" y="470" text-anchor="middle" class="p">routes · JSON</text><text x="492" y="500" text-anchor="middle" class="p">HTTP status</text>
+  <rect x="685" y="385" width="215" height="150" class="box" fill="#ede9fe" stroke="#6d28d9"/><text x="792" y="435" text-anchor="middle" class="h">Task Service</text><text x="792" y="470" text-anchor="middle" class="p">validation</text><text x="792" y="500" text-anchor="middle" class="p">business flow</text>
+  <rect x="1015" y="225" width="235" height="130" class="box" fill="#d1fae5" stroke="#047857"/><text x="1132" y="275" text-anchor="middle" class="h">Task Repository</text><text x="1132" y="310" text-anchor="middle" class="p">JDBC / SQL</text>
+  <rect x="405" y="690" width="220" height="130" class="box" fill="#dbeafe" stroke="#1d4ed8"/><text x="515" y="740" text-anchor="middle" class="h">Users HTTP Client</text><text x="515" y="775" text-anchor="middle" class="p">GET /users/{id}</text>
+  <rect x="705" y="690" width="240" height="130" class="box" fill="#dbeafe" stroke="#1d4ed8"/><text x="825" y="740" text-anchor="middle" class="h">Notifications Client</text><text x="825" y="775" text-anchor="middle" class="p">POST /notifications</text>
+  <rect x="1025" y="690" width="220" height="130" class="box" fill="#fee2e2" stroke="#b91c1c"/><text x="1135" y="740" text-anchor="middle" class="h">Redis Cache Adapter</text><text x="1135" y="775" text-anchor="middle" class="p">GET · SETEX · DEL</text>
+
+  <rect x="1450" y="175" width="270" height="105" class="box" fill="#10b981" stroke="#047857"/><text x="1585" y="225" text-anchor="middle" class="h" fill="white">PostgreSQL 16</text><text x="1585" y="255" text-anchor="middle" class="p" fill="white">Database</text>
+  <rect x="1450" y="370" width="270" height="105" class="box" fill="#2563eb" stroke="#1e40af"/><text x="1585" y="420" text-anchor="middle" class="h" fill="white">Users Service</text><text x="1585" y="450" text-anchor="middle" class="p" fill="white">Container</text>
+  <rect x="1450" y="565" width="270" height="105" class="box" fill="#2563eb" stroke="#1e40af"/><text x="1585" y="615" text-anchor="middle" class="h" fill="white">Notifications Service</text><text x="1585" y="645" text-anchor="middle" class="p" fill="white">Container</text>
+  <rect x="1450" y="760" width="270" height="105" class="box" fill="#ef4444" stroke="#991b1b"/><text x="1585" y="810" text-anchor="middle" class="h" fill="white">Redis 7</text><text x="1585" y="840" text-anchor="middle" class="p" fill="white">Cache</text>
+
+  <path class="edge" d="M255 490 H385"/><text x="275" y="470" class="label">/tasks JSON</text>
+  <path class="edge" d="M600 460 H685"/><text x="620" y="440" class="label">DTO</text>
+  <path class="edge" d="M900 415 C960 360 970 300 1015 290"/><text x="925" y="345" class="label">CRUD</text>
+  <path class="edge" d="M745 535 C690 610 600 660 550 690"/><text x="610" y="630" class="label">validate user</text>
+  <path class="edge" d="M805 535 V690"/><text x="820" y="620" class="label">task completed</text>
+  <path class="edge" d="M865 535 C930 610 1050 655 1100 690"/><text x="965" y="625" class="label">cache-aside</text>
+  <path class="edge" d="M1250 290 H1370 V225 H1450"/><text x="1300" y="205" class="label">JDBC</text>
+  <path class="edge" d="M515 820 V880 H1370 V423 H1450"/><text x="1320" y="405" class="label">HTTP</text>
+  <path class="edge" d="M825 820 V855 H1395 V618 H1450"/><text x="1335" y="600" class="label">HTTP</text>
+  <path class="edge" d="M1245 755 H1375 V813 H1450"/><text x="1320" y="795" class="label">RESP</text>
+
+  <text x="350" y="970" class="sub">Task Service координирует сценарий; Repository и HTTP-клиенты изолируют технические детали.</text>
+</svg>

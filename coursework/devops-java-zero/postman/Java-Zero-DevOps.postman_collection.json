@@ -1,0 +1,99 @@
+{
+  "info": {
+    "_postman_id": "90d6f282-fdf4-4d3e-83c9-1a2b3c4d5e6f",
+    "name": "Java-Zero DevOps Coursework",
+    "description": "CRUD и межсервисный сценарий для учебного Docker Compose контура.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:18080" },
+    { "key": "userId", "value": "1" },
+    { "key": "taskId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "01 Gateway health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "02 Create user",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.collectionVariables.set('userId', pm.response.json().id);"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Student\",\n  \"email\": \"postman-{{$timestamp}}@example.test\"\n}"
+        },
+        "url": "{{baseUrl}}/users"
+      }
+    },
+    {
+      "name": "03 List users",
+      "request": { "method": "GET", "url": "{{baseUrl}}/users" }
+    },
+    {
+      "name": "04 Update user",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Defence Student\",\n  \"email\": \"postman-updated-{{$timestamp}}@example.test\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}"
+      }
+    },
+    {
+      "name": "05 Create task (calls Users Service)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.collectionVariables.set('taskId', pm.response.json().id);"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": {{userId}},\n  \"title\": \"Защитить Docker-проект\"\n}"
+        },
+        "url": "{{baseUrl}}/tasks"
+      }
+    },
+    {
+      "name": "06 Get task (Redis cache)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/tasks/{{taskId}}" }
+    },
+    {
+      "name": "07 Complete task (calls Notifications Service)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Защитить Docker-проект\",\n  \"status\": \"COMPLETED\"\n}"
+        },
+        "url": "{{baseUrl}}/tasks/{{taskId}}"
+      }
+    },
+    {
+      "name": "08 List notifications",
+      "request": { "method": "GET", "url": "{{baseUrl}}/notifications" }
+    },
+    {
+      "name": "09 Delete task",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/tasks/{{taskId}}" }
+    },
+    {
+      "name": "10 Delete user",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/users/{{userId}}" }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+Команда:
+.\scripts\verify.ps1
+
+Результат 05.12.2026:
+[PASS] API Gateway отвечает
+[PASS] POST /users создаёт пользователя
+[PASS] PUT /users/{id} обновляет пользователя
+[PASS] POST /tasks создаёт задачу через взаимодействие сервисов
+[PASS] PUT /tasks/{id} меняет статус
+[PASS] Задача переводится в COMPLETED
+[PASS] learning-service вызвал notifications-service по HTTP
+[PASS] DELETE /users/{id} удаляет пользователя
+
+UserId: 37
+TaskId: 36
+TaskStatus: COMPLETED
+NotificationId: 36
+NotificationMessage: Task #36 completed: Docker defence 1796453649713
+
+Итог: все CRUD- и межсервисные проверки пройдены, exit code 0.

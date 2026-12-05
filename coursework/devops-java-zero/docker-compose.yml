@@ -1,0 +1,140 @@
+name: java-zero-coursework
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-java_zero_coursework}
+      POSTGRES_USER: ${POSTGRES_USER:-java_zero}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-java_zero} -d ${POSTGRES_DB:-java_zero_coursework}",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+  users-service:
+    build:
+      context: ./users-service
+    environment:
+      SERVICE_NAME: users-service
+      PORT: 8080
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_USER: ${POSTGRES_USER:-java_zero}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+  notifications-service:
+    build:
+      context: ./notifications-service
+    environment:
+      SERVICE_NAME: notifications-service
+      PORT: 8080
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_USER: ${POSTGRES_USER:-java_zero}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+  learning-service:
+    build:
+      context: ./learning-service
+    environment:
+      SERVICE_NAME: learning-service
+      PORT: 8080
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_USER: ${POSTGRES_USER:-java_zero}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
+      USERS_URL: http://users-service:8080
+      NOTIFICATIONS_URL: http://notifications-service:8080
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+      users-service:
+        condition: service_healthy
+      notifications-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+  api-gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "${GATEWAY_PORT:-18080}:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      users-service:
+        condition: service_healthy
+      learning-service:
+        condition: service_healthy
+      notifications-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - coursework_net
+
+volumes:
+  db_data:
+    name: java-zero-coursework-db-data
+
+networks:
+  coursework_net:
+    name: java-zero-coursework-network
+    driver: bridge

@@ -1,0 +1,12 @@
+Команда:
+.\scripts\verify-persistence.ps1
+
+Результат 05.12.2026:
+До перезапуска найдена задача id=1
+docker compose down
+docker compose up -d
+[PASS] Задача id=1 сохранилась в named volume db_data.
+Важно: команда docker compose down -v намеренно не использовалась.
+
+После пересоздания контейнеров все шесть сервисов снова стали healthy.
+Exit code: 0.
