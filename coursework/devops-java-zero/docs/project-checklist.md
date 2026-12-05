@@ -1,6 +1,6 @@
-# Матрица соответствия заданиям
+# Проверочный список проекта
 
-## 1. Контейнер — 10/10 по заявленным критериям
+## Запуск отдельного контейнера
 
 | Требование | Где выполнено / как доказать |
 |---|---|
@@ -8,12 +8,12 @@
 | Dockerfile | `users-service/Dockerfile` |
 | `docker build` | команда в README, результат в `evidence/01-build.txt` |
 | `docker run -p` | `-p 8080:8080`, один автономный контейнер |
-| `docker ps` | команда в README и пособии к защите |
+| `docker ps` | команда в README и руководстве по запуску |
 | запрос к API | `curl.exe http://localhost:8080/health` |
 | `docker logs` | `docker logs java-zero-users-demo` |
-| README/отчёт | README + `defense/01-container.md` + evidence |
+| Документация | README + `guides/01-container.md` + evidence |
 
-## 2. Docker Compose — 10/10 по заявленным критериям
+## Docker Compose
 
 | Требование | Где выполнено / как доказать |
 |---|---|
@@ -28,7 +28,7 @@
 | `compose ps` и logs | evidence 02 и 05 |
 | README/curl/Postman | README и импортируемая Postman-коллекция |
 
-## 3. Архитектура — 10/10 по заявленным критериям
+## Архитектура
 
 | Требование | Где выполнено / как доказать |
 |---|---|
@@ -41,27 +41,18 @@
 | направления взаимодействия | стрелки HTTP/JSON, JDBC/SQL, RESP |
 | редактируемый исходник | `architecture.drawio` |
 | PNG/PDF | три PNG и `architecture.pdf` |
-| пояснение выбора | `architecture.md`, `defense/03-architecture.md` |
+| пояснение выбора | `architecture.md`, `guides/03-architecture.md` |
 
-## 4. Финальный проект — 55/55 по заявленным критериям
+## Полная система
 
-| Критерий | Баллы | Где выполнено |
-|---|---:|---|
-| Идея и сценарий | 5 | пользователь → задача → завершение → уведомление |
-| Минимум 3 сервиса | 10 | users, learning, notifications |
-| Взаимодействие сервисов | 5 | learning → users/notifications по HTTP |
-| PostgreSQL и persistence | 5 | отдельный `db`, volume `db_data`, persistence test |
-| Dockerfile | 5 | отдельный у всех трёх Java-сервисов |
-| Docker Compose | 10 | сервисы, DB, Redis, Gateway, сеть, env, healthchecks |
-| Архитектура C4 | 5 | Context, Container, Component без смешения уровней |
-| README | 5 | описание, API, запуск, проверка, логи, остановка |
-| Проверка результата | 5 | automated CRUD/integration/persistence + evidence |
-
-## Что не затрагивает продакшен
-
-- корневые `Dockerfile` и `docker-compose.yml` не изменены;
-- учебный каталог добавлен в корневой `.dockerignore`;
-- наружный учебный порт — только `18080`;
-- имена сети/volume начинаются с `java-zero-coursework`;
-- рабочий сайт проверен отдельно и ответил HTTP 200;
-- штатный `npm run check` прошёл: 20 test files, 151 tests.
+| Проверка | Реализация |
+|---|---|
+| Сценарий | пользователь → задача → завершение → уведомление |
+| Три сервиса | users, learning, notifications |
+| Взаимодействие | learning → users/notifications по HTTP |
+| PostgreSQL | отдельный `db`, volume `db_data`, persistence test |
+| Dockerfile | отдельный у всех трёх Java-сервисов |
+| Docker Compose | сервисы, DB, Redis, Gateway, сеть, env, healthchecks |
+| Архитектура C4 | Context, Container, Component |
+| README | описание, API, запуск, проверка, логи, остановка |
+| Автопроверка | CRUD, интеграция сервисов и persistence |

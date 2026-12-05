@@ -40,5 +40,5 @@
   <path class="edge red" d="M1005 525 C1110 600 1180 745 1290 760"/><text x="1090" y="690" class="label">RESP cache-aside</text>
 
   <rect x="300" y="915" width="1200" height="75" rx="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
-  <text x="900" y="962" text-anchor="middle" class="p" fill="#334155">Docker network: java-zero-coursework-network · PostgreSQL и Redis не публикуют порты на хост</text>
+  <text x="900" y="962" text-anchor="middle" class="p" fill="#334155">Docker network: java-zero-network · PostgreSQL и Redis не публикуют порты на хост</text>
 </svg>

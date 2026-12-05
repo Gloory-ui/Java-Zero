@@ -1,17 +1,8 @@
-# Java-Zero: учебный DevOps-контур
+# Java-Zero: Docker-инфраструктура сервисов
 
-Это отдельная учебная система для четырёх заданий: **Контейнер**, **Docker Compose**,
-**Архитектура** и **Финальный проект**. Она связана с темой Java-Zero, но не
-заменяет и не перенастраивает работающий сайт.
-
-## Изоляция от рабочего сайта
-
-- все файлы находятся в `coursework/devops-java-zero`;
-- используется отдельный Compose-проект `java-zero-coursework`;
-- наружу открыт только локальный порт `18080`;
-- база хранится в отдельном volume `java-zero-coursework-db-data`;
-- корневые `Dockerfile` и `docker-compose.yml` продакшена не изменяются;
-- учебные контейнеры не используются при развёртывании сайта в Yandex Cloud.
+Система управляет пользователями, задачами и уведомлениями. Она состоит из трёх
+Java-сервисов, Nginx API Gateway, PostgreSQL и Redis и запускается одной командой
+через Docker Compose.
 
 ## Что реализовано
 
@@ -19,10 +10,10 @@
 |---|---|---|
 | API Gateway (Nginx) | единая входная точка и маршрутизация | `http://localhost:18080` |
 | users-service (Java 21) | CRUD пользователей | `/users` |
-| learning-service (Java 21) | CRUD учебных задач и межсервисная логика | `/tasks` |
+| learning-service (Java 21) | CRUD задач и межсервисная логика | `/tasks` |
 | notifications-service (Java 21) | хранение и логирование уведомлений | `/notifications` |
-| PostgreSQL 16 | единая учебная база данных | только внутренняя сеть Compose |
-| Redis 7 | кэш чтения отдельных учебных задач (TTL 120 секунд) | только внутренняя сеть Compose |
+| PostgreSQL 16 | основная база данных | только внутренняя сеть Compose |
+| Redis 7 | кэш чтения отдельных задач (TTL 120 секунд) | только внутренняя сеть Compose |
 
 Сценарий взаимодействия: `learning-service` проверяет пользователя через HTTP в
 `users-service`. При переводе задачи в `COMPLETED` он вызывает
@@ -39,10 +30,9 @@ multi-stage Dockerfile.
 
 ## Быстрый запуск
 
-Откройте PowerShell в этой папке:
+Откройте PowerShell в папке с `docker-compose.yml`:
 
 ```powershell
-cd C:\Kogo\Java-Zero\coursework\devops-java-zero
 Copy-Item .env.example .env
 docker compose up -d --build
 docker compose ps
@@ -120,14 +110,14 @@ curl.exe -X DELETE http://localhost:18080/tasks/1
 
 Статусы задачи: `NEW`, `IN_PROGRESS`, `COMPLETED`.
 
-## Задание 1: отдельный Docker-контейнер
+## Запуск одного Docker-контейнера
 
-Для демонстрации одного контейнера соберите и запустите `users-service`. Endpoint
+Для автономного запуска одного контейнера соберите `users-service`. Endpoint
 `/health` проверяет сам процесс и не требует базы данных:
 
 ```powershell
-docker build -t java-zero-users:coursework .\users-service
-docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:coursework
+docker build -t java-zero-users:local .\users-service
+docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:local
 docker ps
 curl.exe http://localhost:8080/health
 docker logs java-zero-users-demo
@@ -138,7 +128,7 @@ docker stop java-zero-users-demo
 `HEALTHCHECK` и `ENTRYPOINT`. Образ собирается в Maven-слое, а запускается в
 облегчённом JRE-слое.
 
-## Задание 2: Docker Compose + PostgreSQL
+## Docker Compose + PostgreSQL
 
 Файл `docker-compose.yml` запускает API и PostgreSQL как разные сервисы. Внутри
 сети Compose хост базы называется `db`, а не `localhost`. `depends_on` с
@@ -149,12 +139,12 @@ docker stop java-zero-users-demo
 ```yaml
 volumes:
   db_data:
-    name: java-zero-coursework-db-data
+    name: java-zero-db-data
 ```
 
 Поэтому обычный `docker compose down` удаляет контейнеры, но не данные. Команда
-`docker compose down -v` удалит и volume — при демонстрации сохранения её не
-использовать.
+`docker compose down -v` удалит и volume, поэтому для сохранения данных этот
+флаг использовать не следует.
 
 Команды проверки:
 
@@ -167,7 +157,7 @@ docker compose up -d
 curl.exe http://localhost:18080/tasks
 ```
 
-## Задание 3: архитектура C4
+## Архитектура C4
 
 Материалы находятся в `docs/architecture`:
 
@@ -176,10 +166,10 @@ curl.exe http://localhost:18080/tasks
 - `architecture.pdf` — все уровни в одном PDF;
 - `architecture.md` — описание уровней и решений.
 
-## Задание 4: финальный проект
+## Полная конфигурация сервисов
 
-Требование «минимум 3 сервиса + PostgreSQL» выполняют три Java-сервиса выше.
-У каждого отдельная папка, API, ответственность и Dockerfile. Nginx — единая
+Система включает три Java-сервиса и PostgreSQL. У каждого сервиса отдельная
+папка, API, ответственность и Dockerfile. Nginx — единая
 входная точка. Взаимодействие сервисов реально проверяется сценарием в
 `scripts/verify.ps1`, а сохранение данных — `scripts/verify-persistence.ps1`.
 Redis — реально используемый дополнительный компонент: `learning-service`
@@ -206,14 +196,14 @@ docker compose logs db
 docker compose down
 ```
 
-Данные сохранятся. Полностью удалить только учебные данные можно отдельной
-командой `docker compose down -v`, но для проверки persistence она не подходит.
+Данные сохранятся. Полностью удалить данные вместе с volume можно командой
+`docker compose down -v`.
 
-## Подготовка к защите
+## Дополнительная документация
 
-- [Задание 1 — Контейнер](docs/defense/01-container.md)
-- [Задание 2 — Compose и PostgreSQL](docs/defense/02-compose.md)
-- [Задание 3 — Архитектура C4](docs/defense/03-architecture.md)
-- [Задание 4 — Финальный проект](docs/defense/04-final-project.md)
-- [Короткая шпаргалка демонстрации](docs/defense/CHEATSHEET.md)
-- [Матрица соответствия всем критериям](docs/requirements-matrix.md)
+- [Запуск контейнера](docs/guides/01-container.md)
+- [Compose и PostgreSQL](docs/guides/02-compose.md)
+- [Архитектура C4](docs/guides/03-architecture.md)
+- [Полная система](docs/guides/04-final-project.md)
+- [Краткий справочник](docs/guides/QUICK_REFERENCE.md)
+- [Проверочный список проекта](docs/project-checklist.md)

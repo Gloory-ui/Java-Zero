@@ -1,17 +1,15 @@
-<mxfile host="app.diagrams.net" modified="2026-12-05T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+<mxfile host="app.diagrams.net" modified="2026-12-05T00:00:00.000Z" agent="diagrams.net" version="24.7.17" type="device">
   <diagram id="context" name="01 Context">
     <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <mxCell id="title" value="C4 Level 1 — Context: Java-Zero Coursework" style="text;html=1;fontSize=24;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="800" height="50" as="geometry"/></mxCell>
-        <mxCell id="person" value="Студент / преподаватель&#xa;Работает с учебными задачами" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B5CAD;fontColor=#FFFFFF;strokeColor=#063B70;fontSize=16;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="250" width="240" height="130" as="geometry"/></mxCell>
-        <mxCell id="system" value="Java-Zero Coursework&#xa;Управляет пользователями, задачами и уведомлениями" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#6D4AFF;fontColor=#FFFFFF;strokeColor=#4A2DB8;fontSize=18;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="445" y="210" width="340" height="210" as="geometry"/></mxCell>
+        <mxCell id="title" value="C4 Level 1 — Context: Java-Zero" style="text;html=1;fontSize=24;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="800" height="50" as="geometry"/></mxCell>
+        <mxCell id="person" value="Пользователь&#xa;Управляет задачами" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B5CAD;fontColor=#FFFFFF;strokeColor=#063B70;fontSize=16;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="250" width="240" height="130" as="geometry"/></mxCell>
+        <mxCell id="system" value="Java-Zero&#xa;Управляет пользователями, задачами и уведомлениями" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#6D4AFF;fontColor=#FFFFFF;strokeColor=#4A2DB8;fontSize=18;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="445" y="210" width="340" height="210" as="geometry"/></mxCell>
         <mxCell id="github" value="GitHub: Gloory-ui/Java-Zero&#xa;Хранит исходный код и документацию" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=15;" vertex="1" parent="1"><mxGeometry x="900" y="160" width="260" height="120" as="geometry"/></mxCell>
-        <mxCell id="prod" value="Продакшен Java-Zero&#xa;java.kogostore.ru&#xa;Отдельный runtime-контур" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#047857;fontSize=15;" vertex="1" parent="1"><mxGeometry x="900" y="360" width="260" height="130" as="geometry"/></mxCell>
         <mxCell id="e1" value="HTTP/JSON через браузер, Postman или curl" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="person" target="system"><mxGeometry relative="1" as="geometry"/></mxCell>
-        <mxCell id="e2" value="исходный код и учебные материалы" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="system" target="github"><mxGeometry relative="1" as="geometry"/></mxCell>
-        <mxCell id="e3" value="нет runtime-зависимости" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=none;strokeColor=#047857;" edge="1" parent="1" source="system" target="prod"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="исходный код и документация" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="system" target="github"><mxGeometry relative="1" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>

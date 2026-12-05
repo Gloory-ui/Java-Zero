@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "90d6f282-fdf4-4d3e-83c9-1a2b3c4d5e6f",
-    "name": "Java-Zero DevOps Coursework",
-    "description": "CRUD и межсервисный сценарий для учебного Docker Compose контура.",
+    "name": "Java-Zero Services",
+    "description": "CRUD и межсервисный сценарий для сервисов Java-Zero.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -44,7 +44,7 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Postman Defence Student\",\n  \"email\": \"postman-updated-{{$timestamp}}@example.test\"\n}"
+          "raw": "{\n  \"name\": \"Postman Updated User\",\n  \"email\": \"postman-updated-{{$timestamp}}@example.test\"\n}"
         },
         "url": "{{baseUrl}}/users/{{userId}}"
       }
@@ -62,7 +62,7 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"userId\": {{userId}},\n  \"title\": \"Защитить Docker-проект\"\n}"
+          "raw": "{\n  \"userId\": {{userId}},\n  \"title\": \"Проверить Docker-проект\"\n}"
         },
         "url": "{{baseUrl}}/tasks"
       }
@@ -78,7 +78,7 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Защитить Docker-проект\",\n  \"status\": \"COMPLETED\"\n}"
+          "raw": "{\n  \"title\": \"Проверить Docker-проект\",\n  \"status\": \"COMPLETED\"\n}"
         },
         "url": "{{baseUrl}}/tasks/{{taskId}}"
       }

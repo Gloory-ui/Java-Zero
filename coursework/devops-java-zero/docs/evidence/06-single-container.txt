@@ -1,6 +1,6 @@
 Команды:
-docker build -t java-zero-users:coursework .\users-service
-docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:coursework
+docker build -t java-zero-users:local .\users-service
+docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:local
 curl.exe http://localhost:8080/health
 docker ps --filter name=java-zero-users-demo
 docker logs java-zero-users-demo

@@ -2,9 +2,9 @@
 docker compose build
 
 Результат 05.12.2026:
-Image java-zero-coursework-users-service Built
-Image java-zero-coursework-learning-service Built
-Image java-zero-coursework-notifications-service Built
+Image java-zero-services-users-service Built
+Image java-zero-services-learning-service Built
+Image java-zero-services-notifications-service Built
 
 Все три Maven multi-stage Dockerfile завершили компиляцию Java 21 без ошибок.
 Exit code: 0.

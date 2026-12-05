@@ -3,13 +3,13 @@ docker compose logs --tail 12 learning-service
 
 Фрагмент 05.12.2026:
 [learning-service] users-service validation returned status=200
-[learning-service] created task id=36 for userId=37
-[learning-service] updated task id=36 status=IN_PROGRESS
-[learning-service] notifications-service accepted completion event for task id=36
-[learning-service] updated task id=36 status=COMPLETED
-[learning-service] GET /tasks/36
-[learning-service] cache hit for task id=36
-[learning-service] GET /tasks/36
-[learning-service] cache hit for task id=36
+[learning-service] created task id=2 for userId=3
+[learning-service] updated task id=2 status=IN_PROGRESS
+[learning-service] notifications-service accepted completion event for task id=2
+[learning-service] updated task id=2 status=COMPLETED
+[learning-service] GET /tasks/1
+[learning-service] cache miss for task id=1; value stored in Redis
+[learning-service] GET /tasks/2
+[learning-service] cache hit for task id=2
 
 Логи подтверждают HTTP-вызовы к двум сервисам и фактическое использование Redis.

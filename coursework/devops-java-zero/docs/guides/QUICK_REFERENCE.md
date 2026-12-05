@@ -1,9 +1,8 @@
-# Шпаргалка защиты
+# Краткий справочник
 
 ## Запуск
 
 ```powershell
-cd C:\Kogo\Java-Zero\coursework\devops-java-zero
 docker compose up -d --build
 docker compose ps
 ```
@@ -37,4 +36,4 @@ docker compose logs learning-service
 docker compose down
 ```
 
-Не добавлять `-v`, если нужно сохранить данные для показа.
+Не добавлять `-v`, если нужно сохранить данные.

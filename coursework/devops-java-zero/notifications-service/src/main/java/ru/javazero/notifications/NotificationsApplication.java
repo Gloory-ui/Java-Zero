@@ -147,7 +147,7 @@ public final class NotificationsApplication {
     private static Connection openConnection() throws SQLException {
         String host = env("DB_HOST", "localhost");
         String port = env("DB_PORT", "5432");
-        String database = env("DB_NAME", "java_zero_coursework");
+        String database = env("DB_NAME", "java_zero");
         String url = "jdbc:postgresql://" + host + ":" + port + "/" + database;
         return DriverManager.getConnection(url, env("DB_USER", "java_zero"),
             env("DB_PASSWORD", "java_zero_local_password"));

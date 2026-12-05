@@ -24,12 +24,12 @@ Assert-Equal $user.name "Student $stamp" "POST /users создаёт польз�
 
 $updatedUser = Invoke-RestMethod -Method Put -Uri "$BaseUrl/users/$($user.id)" `
     -ContentType "application/json" `
-    -Body (@{ name = "Defence Student $stamp"; email = "student-$stamp@example.test" } | ConvertTo-Json)
-Assert-Equal $updatedUser.name "Defence Student $stamp" "PUT /users/{id} обновляет пользователя"
+    -Body (@{ name = "Updated User $stamp"; email = "student-$stamp@example.test" } | ConvertTo-Json)
+Assert-Equal $updatedUser.name "Updated User $stamp" "PUT /users/{id} обновляет пользователя"
 
 $task = Invoke-RestMethod -Method Post -Uri "$BaseUrl/tasks" `
     -ContentType "application/json" `
-    -Body (@{ userId = $user.id; title = "Docker defence $stamp" } | ConvertTo-Json)
+    -Body (@{ userId = $user.id; title = "Docker task $stamp" } | ConvertTo-Json)
 Assert-Equal $task.status "NEW" "POST /tasks создаёт задачу через взаимодействие сервисов"
 
 $task = Invoke-RestMethod -Method Put -Uri "$BaseUrl/tasks/$($task.id)" `

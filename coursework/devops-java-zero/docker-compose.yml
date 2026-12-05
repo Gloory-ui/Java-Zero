@@ -1,10 +1,10 @@
-name: java-zero-coursework
+name: java-zero-services
 
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-java_zero_coursework}
+      POSTGRES_DB: ${POSTGRES_DB:-java_zero}
       POSTGRES_USER: ${POSTGRES_USER:-java_zero}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
     volumes:
@@ -14,13 +14,13 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-java_zero} -d ${POSTGRES_DB:-java_zero_coursework}",
+          "pg_isready -U ${POSTGRES_USER:-java_zero} -d ${POSTGRES_DB:-java_zero}",
         ]
       interval: 5s
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
   redis:
     image: redis:7-alpine
@@ -31,7 +31,7 @@ services:
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
   users-service:
     build:
@@ -41,7 +41,7 @@ services:
       PORT: 8080
       DB_HOST: db
       DB_PORT: 5432
-      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_NAME: ${POSTGRES_DB:-java_zero}
       DB_USER: ${POSTGRES_USER:-java_zero}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
     depends_on:
@@ -53,7 +53,7 @@ services:
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
   notifications-service:
     build:
@@ -63,7 +63,7 @@ services:
       PORT: 8080
       DB_HOST: db
       DB_PORT: 5432
-      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_NAME: ${POSTGRES_DB:-java_zero}
       DB_USER: ${POSTGRES_USER:-java_zero}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
     depends_on:
@@ -75,7 +75,7 @@ services:
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
   learning-service:
     build:
@@ -85,7 +85,7 @@ services:
       PORT: 8080
       DB_HOST: db
       DB_PORT: 5432
-      DB_NAME: ${POSTGRES_DB:-java_zero_coursework}
+      DB_NAME: ${POSTGRES_DB:-java_zero}
       DB_USER: ${POSTGRES_USER:-java_zero}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-java_zero_local_password}
       USERS_URL: http://users-service:8080
@@ -107,7 +107,7 @@ services:
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
   api-gateway:
     image: nginx:1.27-alpine
@@ -128,13 +128,13 @@ services:
       timeout: 3s
       retries: 20
     networks:
-      - coursework_net
+      - services_net
 
 volumes:
   db_data:
-    name: java-zero-coursework-db-data
+    name: java-zero-db-data
 
 networks:
-  coursework_net:
-    name: java-zero-coursework-network
+  services_net:
+    name: java-zero-network
     driver: bridge

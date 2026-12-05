@@ -1,6 +1,6 @@
-# Защита 1: Контейнер
+# Контейнер: сборка и запуск
 
-## Что показать преподавателю
+## Что проверить
 
 1. Исходный API `users-service` и endpoint `GET /health`.
 2. `users-service/Dockerfile`.
@@ -35,12 +35,11 @@
 Главное отличие: `ENTRYPOINT` задаёт исполняемую программу, а `CMD` обычно задаёт
 изменяемые аргументы или команду по умолчанию.
 
-## Репетиция демонстрации
+## Проверка запуска
 
 ```powershell
-cd C:\Kogo\Java-Zero\coursework\devops-java-zero
-docker build -t java-zero-users:coursework .\users-service
-docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:coursework
+docker build -t java-zero-users:local .\users-service
+docker run --name java-zero-users-demo --rm -d -p 8080:8080 java-zero-users:local
 docker ps
 curl.exe http://localhost:8080/health
 docker logs java-zero-users-demo
@@ -53,7 +52,7 @@ docker stop java-zero-users-demo
 ## Возможные вопросы
 
 **Почему `/health` работает без БД?**  Это liveness-проверка самого процесса для
-первого задания. В Compose endpoint `/ready` отдельно проверяет PostgreSQL перед
+одиночного запуска. В Compose endpoint `/ready` отдельно проверяет PostgreSQL перед
 тем, как сервис считается готовым принимать CRUD-запросы.
 
 **Почему не копируем Maven в runtime?**  Maven нужен только при сборке. Без него
@@ -67,7 +66,7 @@ docker stop java-zero-users-demo
 **Как проверить процесс?**  `docker ps`; все контейнеры, включая остановленные,
 показывает `docker ps -a`.
 
-## Практика перед защитой
+## Практика
 
 Без подсказки выполните: собрать образ, запустить контейнер, получить `/health`,
 показать логи, остановить контейнер. Затем вслух объясните каждую строку

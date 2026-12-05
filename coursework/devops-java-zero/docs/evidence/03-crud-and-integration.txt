@@ -11,10 +11,10 @@
 [PASS] learning-service вызвал notifications-service по HTTP
 [PASS] DELETE /users/{id} удаляет пользователя
 
-UserId: 37
-TaskId: 36
+UserId: 3
+TaskId: 2
 TaskStatus: COMPLETED
-NotificationId: 36
-NotificationMessage: Task #36 completed: Docker defence 1796453649713
+NotificationId: 2
+NotificationMessage: Task #2 completed: Docker task 1796460708746
 
 Итог: все CRUD- и межсервисные проверки пройдены, exit code 0.

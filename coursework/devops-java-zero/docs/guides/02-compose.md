@@ -1,6 +1,6 @@
-# Защита 2: Docker Compose и PostgreSQL
+# Docker Compose и PostgreSQL
 
-## Что показать преподавателю
+## Что проверить
 
 1. `docker-compose.yml`: API, `db`, environment, сеть и `db_data`.
 2. `docker compose up -d --build` и `docker compose ps`.
@@ -21,10 +21,9 @@
   не удаляет данные.
 - Environment отделяет конфигурацию от кода.
 
-## Репетиция демонстрации
+## Проверка запуска
 
 ```powershell
-cd C:\Kogo\Java-Zero\coursework\devops-java-zero
 Copy-Item .env.example .env -ErrorAction SilentlyContinue
 docker compose up -d --build
 docker compose ps
@@ -57,20 +56,20 @@ PostgreSQL работает отдельным сервисом на образ�
 но сохраняет named volume.
 
 **Чем опасен `docker compose down -v`?**  Флаг `-v` удаляет named volume вместе с
-данными. Для демонстрации сохранения его использовать нельзя.
+данными. Если данные нужно сохранить, этот флаг использовать нельзя.
 
 **Где физически данные?**  Docker управляет volume
-`java-zero-coursework-db-data`; внутри контейнера он подключён к
+`java-zero-db-data`; внутри контейнера он подключён к
 `/var/lib/postgresql/data`.
 
 **Как посмотреть логи одного сервиса?**
 `docker compose logs learning-service`.
 
-**Почему пароль в `.env.example`?**  Это только локальная учебная конфигурация.
-Реальный `.env` игнорируется Git. В продакшене секрет должен храниться в
-секрет-хранилище/переменной окружения.
+**Почему пароль в `.env.example`?**  Это шаблон локальной конфигурации.
+Реальный `.env` игнорируется Git. В рабочей среде секрет должен храниться в
+секрет-хранилище или защищённой переменной окружения.
 
-## Практика перед защитой
+## Практика
 
 1. Создайте пользователя и задачу через curl.
 2. Получите их через GET.
